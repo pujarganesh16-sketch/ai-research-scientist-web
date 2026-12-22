@@ -1,8 +1,9 @@
 """AI Research Scientist — Vercel-compatible FastAPI application.
 
-This is a focused migration of the active production Gradio workspace:
-OpenAlex discovery, descriptive analytics, comparison, optional AI synthesis,
-Neon/PostgreSQL bookmarks and search history, source diagnostics, and exports.
+This Vercel-compatible FastAPI application federates scholarly discovery across
+OpenAlex, Semantic Scholar, Crossref, arXiv, Europe PMC, and (when authorized)
+Scopus and Web of Science. Google Scholar is provided as an external search
+shortcut because Google does not offer public bulk-search API access.
 
 No credentials are stored in source code. Configure secrets as Vercel
 Environment Variables. SQLite/local disk is deliberately not used for durable
@@ -18,11 +19,13 @@ import math
 import os
 import re
 import time
+import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
-from urllib.parse import urlparse
+from urllib.parse import quote_plus, urlparse
 
 import requests
 from fastapi import FastAPI, HTTPException, Request
@@ -37,9 +40,14 @@ except ImportError:  # Database features remain optional.
     psycopg = None
 
 APP_NAME = "AI Research Scientist"
-APP_VERSION = "4.0.0-vercel-migration"
+APP_VERSION = "5.0.0-multisource"
 OPENALEX_API = "https://api.openalex.org/works"
 OPENALEX_API_KEY = os.getenv("OPENALEX_API_KEY", "").strip()
+SEMANTIC_SCHOLAR_API_KEY = os.getenv("SEMANTIC_SCHOLAR_API_KEY", "").strip()
+SCOPUS_API_KEY = os.getenv("SCOPUS_API_KEY", "").strip()
+SCOPUS_INST_TOKEN = os.getenv("SCOPUS_INST_TOKEN", "").strip()
+WOS_API_KEY = os.getenv("WOS_API_KEY", "").strip()
+WOS_DATABASE_ID = os.getenv("WOS_DATABASE_ID", "WOS").strip() or "WOS"
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4.1-mini").strip() or "gpt-4.1-mini"
@@ -47,6 +55,16 @@ ENABLE_PUBLIC_AI_SYNTHESIS = os.getenv("ENABLE_PUBLIC_AI_SYNTHESIS", "false").lo
 CONTACT_EMAIL = os.getenv("CONTACT_EMAIL", "").strip()
 MAX_QUERY_CHARS = 180
 MAX_RESULTS = 30
+API_SOURCE_IDS = ["openalex", "semantic_scholar", "crossref", "arxiv", "europe_pmc", "scopus", "web_of_science"]
+SOURCE_LABELS = {
+    "openalex": "OpenAlex",
+    "semantic_scholar": "Semantic Scholar",
+    "crossref": "Crossref",
+    "arxiv": "arXiv",
+    "europe_pmc": "Europe PMC",
+    "scopus": "Scopus",
+    "web_of_science": "Web of Science",
+}
 MAX_ABSTRACT_CHARS = 12_000
 MAX_SYNTHESIS_PAPERS = 8
 MAX_SYNTHESIS_ABSTRACT_CHARS = 1_800
@@ -69,7 +87,7 @@ log = logging.getLogger("ai_research_scientist_vercel")
 
 SESSION = requests.Session()
 SESSION.headers.update({
-    "User-Agent": f"{APP_NAME}/{APP_VERSION} (academic discovery; contact site administrator)",
+    "User-Agent": (f"{APP_NAME}/{APP_VERSION} (mailto:{CONTACT_EMAIL})" if CONTACT_EMAIL else f"{APP_NAME}/{APP_VERSION}"),
     "Accept": "application/json",
 })
 _RETRY = Retry(
@@ -101,6 +119,11 @@ class SearchRequest(BaseModel):
     field: Literal["All fields", "Title", "Author", "Abstract"] = "All fields"
     sort: Literal["Most relevant", "Newest first"] = "Most relevant"
     limit: int = Field(default=10, ge=1, le=MAX_RESULTS)
+    # Google Scholar is intentionally not included: it has no supported public
+    # bulk-search API. It is offered as an external search destination instead.
+    sources: list[Literal["openalex", "semantic_scholar", "crossref", "arxiv", "europe_pmc", "scopus", "web_of_science"]] = Field(
+        default_factory=lambda: list(API_SOURCE_IDS), max_length=7
+    )
 
 
 class PaperInput(BaseModel):
@@ -112,6 +135,10 @@ class PaperInput(BaseModel):
     updated: str = Field(default="", max_length=40)
     categories: list[str] = Field(default_factory=list, max_length=30)
     doi: str = Field(default="", max_length=300)
+    source: str = Field(default="", max_length=100)
+    sources: list[str] = Field(default_factory=list, max_length=10)
+    pdf_url: str = Field(default="", max_length=2_000)
+    citation_count: int | None = None
 
     @property
     def author_text(self) -> str:
@@ -311,6 +338,519 @@ def request_openalex(params: dict[str, Any]) -> dict[str, Any]:
     return payload
 
 
+def _plain_text(value: Any, max_chars: int = MAX_ABSTRACT_CHARS) -> str:
+    """Convert publisher/API HTML fragments into safe plain text."""
+    import html as html_module
+    if value is None:
+        return ""
+    if isinstance(value, (list, tuple)):
+        value = " ".join(str(part) for part in value)
+    text = re.sub(r"<[^>]+>", " ", str(value))
+    text = html_module.unescape(text)
+    return " ".join(text.split())[:max_chars]
+
+
+def _date_from_crossref(item: dict[str, Any]) -> str:
+    for field in ("published", "published-online", "published-print", "issued", "created"):
+        value = item.get(field)
+        parts = ((value or {}).get("date-parts") or []) if isinstance(value, dict) else []
+        if parts and isinstance(parts[0], list) and parts[0]:
+            nums = [int(n) for n in parts[0][:3] if str(n).isdigit()]
+            if nums:
+                return "-".join(str(n).zfill(2) if i else str(n) for i, n in enumerate(nums))
+    return ""
+
+
+def _canonical_paper(
+    *, title: Any, authors: Any = None, abstract: Any = "", published: Any = "",
+    url: Any = "", pdf_url: Any = "", doi: Any = "", categories: Any = None,
+    work_type: Any = "", source: str, source_name: Any = "", citation_count: Any = None,
+) -> dict[str, Any] | None:
+    clean_title = " ".join(str(title or "").split())
+    if not clean_title or clean_title.lower() in {"untitled", "untitled paper", "no title"}:
+        return None
+    if isinstance(authors, str):
+        author_list = [a.strip() for a in re.split(r";|,\s+(?=[A-Z])", authors) if a.strip()]
+    else:
+        author_list = [str(a).strip() for a in (authors or []) if str(a).strip()]
+    doi_value, doi_url = normalize_doi_url(doi)
+    landing = safe_external_url(url)
+    pdf = safe_external_url(pdf_url)
+    category_list = []
+    for value in (categories or []):
+        if isinstance(value, dict):
+            value = value.get("name") or value.get("display_name") or value.get("term") or ""
+        if value and str(value).strip():
+            category_list.append(str(value).strip())
+    try:
+        citations = int(citation_count) if citation_count is not None else None
+    except (ValueError, TypeError):
+        citations = None
+    published_text = str(published or "")[:20]
+    return {
+        "title": clean_title[:2_000],
+        "authors": author_list[:100],
+        "abstract": _plain_text(abstract),
+        "url": landing or doi_url,
+        "landing_url": landing or doi_url,
+        "pdf_url": pdf,
+        "full_text_available": bool(pdf),
+        "is_open_access": bool(pdf),
+        "open_access_status": "repository/publisher PDF link supplied" if pdf else "",
+        "source_name": str(source_name or "").strip()[:300],
+        "work_type": str(work_type or "Scholarly work")[:100],
+        "published": published_text,
+        "updated": "",
+        "categories": list(dict.fromkeys(category_list))[:12],
+        "doi": doi_value,
+        "doi_url": doi_url,
+        "source": source,
+        "sources": [source],
+        "citation_count": citations,
+    }
+
+
+def search_semantic_scholar(query: str, field: str, sort: str, limit: int) -> list[dict[str, Any]]:
+    params = {
+        "query": query,
+        "limit": limit,
+        "fields": "paperId,title,authors,abstract,year,publicationDate,externalIds,url,openAccessPdf,fieldsOfStudy,venue,citationCount",
+    }
+    headers = {}
+    if SEMANTIC_SCHOLAR_API_KEY:
+        headers["x-api-key"] = SEMANTIC_SCHOLAR_API_KEY
+    response = SESSION.get(
+        "https://api.semanticscholar.org/graph/v1/paper/search",
+        params=params, headers=headers, timeout=(5, 14),
+    )
+    response.raise_for_status()
+    items = response.json().get("data") or []
+    papers = []
+    for item in items:
+        external = item.get("externalIds") or {}
+        oa = item.get("openAccessPdf") or {}
+        paper_url = item.get("url") or (f"https://www.semanticscholar.org/paper/{item.get('paperId')}" if item.get("paperId") else "")
+        authors = [a.get("name", "") for a in item.get("authors") or [] if isinstance(a, dict)]
+        categories = [v for v in item.get("fieldsOfStudy") or [] if v]
+        paper = _canonical_paper(
+            title=item.get("title"), authors=authors, abstract=item.get("abstract"),
+            published=item.get("publicationDate") or item.get("year"), url=paper_url,
+            pdf_url=oa.get("url"), doi=external.get("DOI"), categories=categories,
+            work_type=item.get("publicationTypes", [""])[0] if item.get("publicationTypes") else "",
+            source="Semantic Scholar", source_name=item.get("venue"),
+            citation_count=item.get("citationCount"),
+        )
+        if paper:
+            papers.append(paper)
+    return papers
+
+
+def search_crossref(query: str, field: str, sort: str, limit: int) -> list[dict[str, Any]]:
+    params: dict[str, Any] = {"rows": limit, "select": "DOI,title,author,published,published-print,published-online,issued,abstract,URL,type,publisher,container-title,link,is-referenced-by-count,subject"}
+    if CONTACT_EMAIL:
+        params["mailto"] = CONTACT_EMAIL
+    if field == "Author":
+        params["query.author"] = query
+    else:
+        # query.bibliographic is Crossref's supported combined bibliographic query.
+        params["query.bibliographic"] = query
+    if sort == "Newest first":
+        params.update({"sort": "published", "order": "desc"})
+    response = SESSION.get("https://api.crossref.org/works", params=params, timeout=(5, 14))
+    response.raise_for_status()
+    message = response.json().get("message") or {}
+    papers = []
+    for item in message.get("items") or []:
+        authors = []
+        for author in item.get("author") or []:
+            name = " ".join(part for part in [author.get("given"), author.get("family")] if part)
+            if name:
+                authors.append(name)
+        container = item.get("container-title") or []
+        pdf_url = ""
+        for link in item.get("link") or []:
+            if str(link.get("content-type", "")).lower() == "application/pdf":
+                pdf_url = link.get("URL", "")
+                break
+        subjects = item.get("subject") or []
+        paper = _canonical_paper(
+            title=(item.get("title") or [""])[0], authors=authors,
+            abstract=item.get("abstract"), published=_date_from_crossref(item),
+            url=item.get("URL") or ("https://doi.org/" + str(item.get("DOI")) if item.get("DOI") else ""),
+            pdf_url=pdf_url, doi=item.get("DOI"), categories=subjects,
+            work_type=item.get("type"), source="Crossref",
+            source_name=(container[0] if container else item.get("publisher")),
+            citation_count=item.get("is-referenced-by-count"),
+        )
+        if paper:
+            papers.append(paper)
+    return papers
+
+
+def _arxiv_query(query: str, field: str) -> str:
+    escaped = query.replace('"', ' ').strip()
+    prefix = {"Title": "ti", "Author": "au", "Abstract": "abs"}.get(field, "all")
+    return f'{prefix}:"{escaped}"'
+
+
+def search_arxiv(query: str, field: str, sort: str, limit: int) -> list[dict[str, Any]]:
+    params = {
+        "search_query": _arxiv_query(query, field),
+        "start": 0,
+        "max_results": limit,
+        "sortBy": "submittedDate" if sort == "Newest first" else "relevance",
+        "sortOrder": "descending",
+    }
+    response = SESSION.get("https://export.arxiv.org/api/query", params=params, headers={"Accept": "application/atom+xml"}, timeout=(5, 16))
+    response.raise_for_status()
+    root = ET.fromstring(response.content)
+    ns = {"atom": "http://www.w3.org/2005/Atom", "arxiv": "http://arxiv.org/schemas/atom"}
+    papers = []
+    for entry in root.findall("atom:entry", ns):
+        title = entry.findtext("atom:title", default="", namespaces=ns)
+        authors = [node.findtext("atom:name", default="", namespaces=ns) for node in entry.findall("atom:author", ns)]
+        categories = [node.attrib.get("term", "") for node in entry.findall("atom:category", ns)]
+        links = entry.findall("atom:link", ns)
+        landing = entry.findtext("atom:id", default="", namespaces=ns)
+        pdf = next((link.attrib.get("href", "") for link in links if link.attrib.get("title", "").lower() == "pdf" or link.attrib.get("type") == "application/pdf"), "")
+        paper = _canonical_paper(
+            title=title, authors=authors, abstract=entry.findtext("atom:summary", default="", namespaces=ns),
+            published=entry.findtext("atom:published", default="", namespaces=ns),
+            url=landing, pdf_url=pdf, categories=categories, work_type="Preprint",
+            source="arXiv", source_name="arXiv",
+        )
+        if paper:
+            papers.append(paper)
+    return papers
+
+
+def _europepmc_query(query: str, field: str) -> str:
+    escaped = query.replace('"', ' ').strip()
+    prefix = {"Title": "TITLE", "Author": "AUTH", "Abstract": "ABSTRACT"}.get(field)
+    return f'{prefix}:"{escaped}"' if prefix else query
+
+
+def search_europe_pmc(query: str, field: str, sort: str, limit: int) -> list[dict[str, Any]]:
+    params = {
+        "query": _europepmc_query(query, field),
+        "format": "json",
+        "resultType": "core",
+        "pageSize": limit,
+    }
+    if sort == "Newest first":
+        params["sort_date"] = "DESC"
+    response = SESSION.get("https://www.ebi.ac.uk/europepmc/webservices/rest/search", params=params, timeout=(5, 14))
+    response.raise_for_status()
+    items = (response.json().get("resultList") or {}).get("result") or []
+    papers = []
+    for item in items:
+        full_urls = ((item.get("fullTextUrlList") or {}).get("fullTextUrl") or [])
+        landing = ""
+        pdf = ""
+        for link in full_urls:
+            href = link.get("url", "")
+            style = str(link.get("documentStyle", "")).lower()
+            if not landing and href:
+                landing = href
+            if href and (style == "pdf" or urlparse(href).path.lower().endswith(".pdf")):
+                pdf = href
+        pmcid = item.get("pmcid")
+        pmid = item.get("pmid")
+        if not landing:
+            landing = f"https://europepmc.org/articles/{pmcid}" if pmcid else (f"https://pubmed.ncbi.nlm.nih.gov/{pmid}/" if pmid else "")
+        doi = item.get("doi", "")
+        author_string = item.get("authorString") or ""
+        authors = [a.strip() for a in author_string.split(",") if a.strip()]
+        paper = _canonical_paper(
+            title=item.get("title"), authors=authors, abstract=item.get("abstractText"),
+            published=item.get("firstPublicationDate") or item.get("pubYear"),
+            url=landing, pdf_url=pdf, doi=doi,
+            categories=[item.get("journalTitle", "")] if item.get("journalTitle") else [],
+            work_type=item.get(" pubType") or item.get("pubType") or "Article",
+            source="Europe PMC", source_name=item.get("journalTitle"),
+            citation_count=item.get("citedByCount"),
+        )
+        if paper:
+            papers.append(paper)
+    return papers
+
+
+def _scopus_query(query: str, field: str) -> str:
+    clean = query.replace('"', ' ').strip()
+    field_code = {"Title": "TITLE", "Author": "AUTH", "Abstract": "ABS"}.get(field, "TITLE-ABS-KEY")
+    return f'{field_code}("{clean}")'
+
+
+def search_scopus(query: str, field: str, sort: str, limit: int) -> list[dict[str, Any]]:
+    if not SCOPUS_API_KEY:
+        return []
+    headers = {"X-ELS-APIKey": SCOPUS_API_KEY, "Accept": "application/json"}
+    if SCOPUS_INST_TOKEN:
+        headers["X-ELS-Insttoken"] = SCOPUS_INST_TOKEN
+    params = {"query": _scopus_query(query, field), "count": limit, "start": 0, "view": "STANDARD"}
+    if sort == "Newest first":
+        params["sort"] = "-coverDate"
+    response = SESSION.get("https://api.elsevier.com/content/search/scopus", params=params, headers=headers, timeout=(5, 14))
+    response.raise_for_status()
+    entries = ((response.json().get("search-results") or {}).get("entry") or [])
+    papers = []
+    for item in entries:
+        authors_value = item.get("author") or []
+        if isinstance(authors_value, dict):
+            authors_value = [authors_value]
+        authors = [a.get("authname", "") for a in authors_value if isinstance(a, dict)]
+        if not authors and item.get("dc:creator"):
+            authors = [str(item.get("dc:creator"))]
+        doi = item.get("prism:doi", "")
+        identifier = str(item.get("dc:identifier") or "")
+        eid = identifier.split(":", 1)[-1] if identifier.startswith("SCOPUS_ID:") else ""
+        url = f"https://www.scopus.com/record/display.uri?eid={quote_plus(eid)}" if eid else ("https://doi.org/" + doi if doi else "")
+        links = item.get("link") or []
+        if isinstance(links, dict):
+            links = [links]
+        if not url:
+            url = next((v.get("@href", "") for v in links if isinstance(v, dict) and v.get("@ref") == "scopus"), "")
+        paper = _canonical_paper(
+            title=item.get("dc:title"), authors=authors,
+            abstract=item.get("dc:description"), published=item.get("prism:coverDate"),
+            url=url, doi=doi,
+            categories=[item.get("subtypeDescription", "")] if item.get("subtypeDescription") else [],
+            work_type=item.get("subtypeDescription") or item.get("prism:aggregationType"),
+            source="Scopus", source_name=item.get("prism:publicationName"),
+            citation_count=item.get("citedby-count"),
+        )
+        if paper:
+            papers.append(paper)
+    return papers
+
+
+def _first_nonempty(*values: Any) -> Any:
+    for value in values:
+        if value not in (None, "", [], {}):
+            return value
+    return ""
+
+
+def _wos_records(payload: Any) -> list[dict[str, Any]]:
+    """Handle Web of Science Starter/Expanded response envelopes."""
+    if not isinstance(payload, dict):
+        return []
+    candidates = [payload.get("hits"), payload.get("documents"), payload.get("records")]
+    data = payload.get("data")
+    if isinstance(data, dict):
+        candidates.extend([data.get("hits"), data.get("documents"), data.get("records")])
+        recs = data.get("records")
+        if isinstance(recs, dict):
+            candidates.append(recs.get("records"))
+    for candidate in candidates:
+        if isinstance(candidate, list):
+            return [row for row in candidate if isinstance(row, dict)]
+        if isinstance(candidate, dict):
+            inner = candidate.get("records") or candidate.get("record")
+            if isinstance(inner, list):
+                return [row for row in inner if isinstance(row, dict)]
+    return []
+
+
+def _wos_title(record: dict[str, Any]) -> str:
+    direct = _first_nonempty(record.get("title"), record.get("Title"), record.get("TI"))
+    if isinstance(direct, dict):
+        direct = _first_nonempty(direct.get("value"), direct.get("content"), direct.get("text"))
+    if isinstance(direct, list):
+        direct = _first_nonempty(*(direct if len(direct) < 6 else direct[:5]))
+        if isinstance(direct, dict):
+            direct = _first_nonempty(direct.get("value"), direct.get("content"), direct.get("text"))
+    if direct:
+        return str(direct)
+    summary = ((record.get("static_data") or {}).get("summary") or {})
+    titles = summary.get("titles") or {}
+    values = titles.get("title") or [] if isinstance(titles, dict) else []
+    if isinstance(values, dict):
+        values = [values]
+    for value in values:
+        if isinstance(value, dict) and value.get("type") in ("item", "source"):
+            return str(value.get("content") or "")
+    return ""
+
+
+def search_web_of_science(query: str, field: str, sort: str, limit: int) -> list[dict[str, Any]]:
+    if not WOS_API_KEY:
+        return []
+    # Web of Science Starter API: documented /documents endpoint and X-ApiKey auth.
+    clean = query.replace('"', ' ').strip()
+    field_code = {"Title": "TI", "Author": "AU", "Abstract": "TS"}.get(field, "TS")
+    q = f'{field_code}=("{clean}")'
+    params = {"q": q, "db": WOS_DATABASE_ID, "limit": min(50, limit), "page": 1}
+    if sort == "Newest first":
+        params["sortField"] = "PY+D"
+    else:
+        params["sortField"] = "RS+D"
+    response = SESSION.get(
+        "https://api.clarivate.com/apis/wos-starter/v1/documents",
+        params=params, headers={"X-ApiKey": WOS_API_KEY, "Accept": "application/json"}, timeout=(5, 14),
+    )
+    response.raise_for_status()
+    payload = response.json()
+    papers = []
+    for item in _wos_records(payload):
+        title = _wos_title(item)
+        static = item.get("static_data") or {}
+        summary = static.get("summary") or {}
+        names = (summary.get("names") or {}).get("name") or []
+        if isinstance(names, dict):
+            names = [names]
+        authors = []
+        for author in names:
+            if isinstance(author, dict):
+                name = author.get("display_name") or " ".join(x for x in [author.get("first_name"), author.get("last_name")] if x)
+                if name:
+                    authors.append(name)
+        authors = authors or item.get("authors") or []
+        pub_info = summary.get("pub_info") or {}
+        year = _first_nonempty(item.get("publicationDate"), item.get("publication_date"), item.get("year"), pub_info.get("pubyear"))
+        identifiers = item.get("identifiers") or {}
+        doi = _first_nonempty(item.get("doi"), item.get("DOI"), identifiers.get("doi"))
+        uid = _first_nonempty(item.get("uid"), item.get("UID"), item.get("accession_number"))
+        links = item.get("links") or {}
+        wos_url = _first_nonempty(item.get("wos_url"), item.get("url"), links.get("record"), links.get("web_of_science")) if isinstance(links, dict) else _first_nonempty(item.get("wos_url"), item.get("url"))
+        if not wos_url and uid:
+            wos_url = "https://www.webofscience.com/wos/woscc/full-record/" + quote_plus(str(uid))
+        source_obj = summary.get("titles") or {}
+        source_values = source_obj.get("title") or [] if isinstance(source_obj, dict) else []
+        source_name = ""
+        if isinstance(source_values, dict):
+            source_values = [source_values]
+        for source_item in source_values:
+            if isinstance(source_item, dict) and source_item.get("type") == "source":
+                source_name = source_item.get("content", "")
+                break
+        abstract = item.get("abstract") or ""
+        if not abstract:
+            full = static.get("fullrecord_metadata") or {}
+            abstracts = full.get("abstracts") or {}
+            abstract_obj = abstracts.get("abstract") or {}
+            abstract_text = abstract_obj.get("abstract_text") or {}
+            paragraphs = abstract_text.get("p") or []
+            if isinstance(paragraphs, str):
+                paragraphs = [paragraphs]
+            abstract = " ".join(str(x) for x in paragraphs)
+        paper = _canonical_paper(
+            title=title, authors=authors, abstract=abstract, published=year,
+            url=wos_url or ("https://doi.org/" + str(doi) if doi else ""), doi=doi,
+            categories=item.get("keywords") or [], work_type=item.get("documentType") or "Article",
+            source="Web of Science", source_name=source_name,
+            citation_count=item.get("timesCited") or item.get("times_cited"),
+        )
+        if paper:
+            papers.append(paper)
+    return papers
+
+
+PROVIDER_SEARCHERS = {
+    "openalex": lambda q, f, s, n: parse_openalex(request_openalex(openalex_search_params(q, f, s, n))),
+    "semantic_scholar": search_semantic_scholar,
+    "crossref": search_crossref,
+    "arxiv": search_arxiv,
+    "europe_pmc": search_europe_pmc,
+    "scopus": search_scopus,
+    "web_of_science": search_web_of_science,
+}
+
+
+def _paper_dedupe_key(paper: dict[str, Any]) -> str:
+    doi = re.sub(r"[^a-z0-9]", "", str(paper.get("doi") or "").lower())
+    if doi:
+        return "doi:" + doi
+    title = re.sub(r"[^a-z0-9]+", " ", str(paper.get("title") or "").lower()).strip()
+    year = str(paper.get("published") or "")[:4]
+    return "title:" + title + "|" + year
+
+
+def merge_papers(papers: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Merge duplicate records across databases without discarding provenance."""
+    merged: dict[str, dict[str, Any]] = {}
+    order: list[str] = []
+    for paper in papers:
+        key = _paper_dedupe_key(paper)
+        if key == "title:|":
+            key = "title:" + str(len(order))
+        if key not in merged:
+            item = dict(paper)
+            item["sources"] = list(dict.fromkeys(paper.get("sources") or [paper.get("source", "Unknown")]))
+            merged[key] = item
+            order.append(key)
+            continue
+        target = merged[key]
+        target["sources"] = list(dict.fromkeys((target.get("sources") or []) + (paper.get("sources") or [paper.get("source", "Unknown")])))
+        for field in ("abstract", "pdf_url", "landing_url", "url", "source_name", "doi", "doi_url", "published", "work_type"):
+            if not target.get(field) and paper.get(field):
+                target[field] = paper[field]
+        target["authors"] = list(dict.fromkeys((target.get("authors") or []) + (paper.get("authors") or [])))[:100]
+        target["categories"] = list(dict.fromkeys((target.get("categories") or []) + (paper.get("categories") or [])))[:12]
+        counts = [v for v in (target.get("citation_count"), paper.get("citation_count")) if isinstance(v, int)]
+        target["citation_count"] = max(counts) if counts else None
+        target["full_text_available"] = bool(target.get("pdf_url"))
+    return [merged[key] for key in order]
+
+
+def external_search_links(query: str) -> dict[str, str]:
+    encoded = quote_plus(query)
+    return {
+        "google_scholar": f"https://scholar.google.com/scholar?q={encoded}",
+        "scopus": f"https://www.scopus.com/results/results.uri?sort=plf-f&src=s&st1={encoded}",
+        "web_of_science": "https://www.webofscience.com/wos/woscc/basic-search",
+    }
+
+
+def federated_search(query: str, field: str, sort: str, limit: int, sources: list[str]) -> tuple[list[dict[str, Any]], dict[str, int], list[str], int]:
+    selected = [source for source in API_SOURCE_IDS if source in set(sources)]
+    not_configured = []
+    runnable = []
+    for source in selected:
+        if source == "scopus" and not SCOPUS_API_KEY:
+            not_configured.append("Scopus")
+        elif source == "web_of_science" and not WOS_API_KEY:
+            not_configured.append("Web of Science")
+        else:
+            runnable.append(source)
+    if not runnable:
+        return [], {}, not_configured, 0
+
+    per_source: dict[str, list[dict[str, Any]]] = {}
+    errors: list[str] = []
+    # Independent scholarly services are queried concurrently to keep the
+    # serverless request inside the deployment's execution budget.
+    with ThreadPoolExecutor(max_workers=min(7, len(runnable))) as executor:
+        futures = {
+            executor.submit(PROVIDER_SEARCHERS[source], query, field, sort, limit): source
+            for source in runnable
+        }
+        try:
+            for future in as_completed(futures, timeout=24):
+                source = futures[future]
+                try:
+                    rows = future.result()
+                    per_source[source] = rows[:limit]
+                except Exception as exc:
+                    log.warning("Scholarly source %s failed: %s", source, type(exc).__name__)
+                    errors.append(SOURCE_LABELS[source])
+        except TimeoutError:
+            for future, source in futures.items():
+                if not future.done():
+                    future.cancel()
+                    errors.append(SOURCE_LABELS[source])
+    ordered = []
+    counts = {}
+    for source in runnable:
+        rows = per_source.get(source, [])
+        counts[SOURCE_LABELS[source]] = len(rows)
+        ordered.extend(rows)
+    unique = merge_papers(ordered)
+    if sort == "Newest first":
+        unique.sort(key=lambda p: str(p.get("published") or "0000"), reverse=True)
+    return unique, counts, not_configured + errors, len(ordered) - len(unique)
+
+
 def paper_year(paper: dict[str, Any]) -> int | None:
     try:
         return int(str(paper.get("published", ""))[:4])
@@ -407,7 +947,6 @@ def health():
         "status": "ok",
         "application": APP_NAME,
         "version": APP_VERSION,
-        "provider": "OpenAlex",
         "database_configured": bool(DATABASE_URL),
         "ai_synthesis_enabled": bool(ENABLE_PUBLIC_AI_SYNTHESIS and OPENAI_API_KEY),
     }
@@ -419,47 +958,38 @@ def search(body: SearchRequest):
     query = normalize_query(body.query)
     if not query:
         raise HTTPException(status_code=422, detail="Enter a topic to start your research.")
-    params = openalex_search_params(query, body.field, body.sort, body.limit)
+
+    selected = [source for source in API_SOURCE_IDS if source in set(body.sources)]
+    if not selected:
+        raise HTTPException(status_code=422, detail="Select at least one research collection.")
+
     try:
-        payload = request_openalex(params)
-        papers = parse_openalex(payload)
-    except requests.Timeout as exc:
-        log.warning("OpenAlex search timed out")
-        raise HTTPException(status_code=504, detail="OpenAlex timed out. Please wait briefly and retry.") from exc
-    except requests.HTTPError as exc:
-        status_code = exc.response.status_code if exc.response is not None else 502
-        if status_code == 429:
-            message = "OpenAlex is rate-limiting requests. Wait briefly before trying again."
-        elif status_code in (401, 403):
-            message = "OpenAlex rejected the configured API key. Check OPENALEX_API_KEY in Vercel Environment Variables."
-        else:
-            message = f"OpenAlex returned HTTP {status_code}. Please retry later."
-        raise HTTPException(status_code=502, detail=message) from exc
-    except requests.RequestException as exc:
-        log.exception("Network error contacting OpenAlex")
-        raise HTTPException(status_code=502, detail="Could not reach OpenAlex. Please retry later.") from exc
-    except (ValueError, json.JSONDecodeError) as exc:
-        log.exception("Could not parse OpenAlex response")
-        raise HTTPException(status_code=502, detail="OpenAlex returned data that could not be read.") from exc
+        papers, source_counts, not_ready, duplicates_removed = federated_search(
+            query, body.field, body.sort, body.limit, selected
+        )
     except Exception as exc:
-        log.exception("Unexpected search error")
-        raise HTTPException(status_code=500, detail="An unexpected research search error occurred.") from exc
+        log.exception("Federated scholarly search failed")
+        raise HTTPException(status_code=502, detail="The research search could not be completed. Please retry.") from exc
 
     elapsed_ms = int((time.perf_counter() - started) * 1000)
     save_search(query, body.field, len(papers), elapsed_ms)
-    status = (
-        f"{len(papers)} papers found · {elapsed_ms / 1000:.1f}s · OpenAlex · {body.field}"
-        if papers else "No papers found. Try shorter or broader keywords."
-    )
+    external = external_search_links(query)
+    names_with_results = [name for name, count in source_counts.items() if count > 0]
     return {
         "ok": True,
         "query": query,
         "field": body.field,
         "sort": body.sort,
-        "status": status,
+        "status": f"{len(papers)} distinct papers found across {len(names_with_results)} research collections.",
         "elapsed_ms": elapsed_ms,
         "papers": papers,
         "analytics": analytics_for(papers),
+        "source_counts": source_counts,
+        "sources_with_results": names_with_results,
+        "sources_not_ready": not_ready,
+        "duplicates_merged": duplicates_removed,
+        "external_searches": external,
+        "google_scholar_is_external": True,
     }
 
 
@@ -476,6 +1006,8 @@ def compare(body: CompareRequest):
                 "categories": p.categories,
                 "doi": p.doi,
                 "url": safe_external_url(p.url),
+                "sources": p.sources or ([p.source] if p.source else []),
+                "citation_count": p.citation_count,
             }
             for p in selected
         ],
@@ -648,7 +1180,7 @@ def _export_content(format_name: str, papers: list[PaperInput]) -> tuple[str, st
     fmt = format_name.lower()
     if fmt == "csv":
         stream = io.StringIO(newline="")
-        writer = csv.DictWriter(stream, fieldnames=["title", "authors", "published", "updated", "categories", "abstract", "doi", "url"])
+        writer = csv.DictWriter(stream, fieldnames=["title", "authors", "published", "updated", "categories", "abstract", "doi", "url", "sources", "pdf_url"])
         writer.writeheader()
         for paper in papers:
             writer.writerow({
@@ -660,13 +1192,16 @@ def _export_content(format_name: str, papers: list[PaperInput]) -> tuple[str, st
                 "abstract": paper.abstract,
                 "doi": paper.doi,
                 "url": safe_external_url(paper.url),
+                "sources": "; ".join(paper.sources or ([paper.source] if paper.source else [])),
+                "pdf_url": safe_external_url(paper.pdf_url),
             })
         return stream.getvalue(), "text/csv; charset=utf-8", "research-papers.csv"
     if fmt == "json":
         data = [{
             "title": p.title, "authors": p.authors, "abstract": p.abstract,
             "published": p.published, "updated": p.updated, "categories": p.categories,
-            "doi": p.doi, "url": safe_external_url(p.url), "source": "OpenAlex",
+            "doi": p.doi, "url": safe_external_url(p.url), "pdf_url": safe_external_url(p.pdf_url),
+            "source": p.source, "sources": p.sources, "citation_count": p.citation_count,
         } for p in papers]
         return json.dumps(data, ensure_ascii=False, indent=2), "application/json; charset=utf-8", "research-papers.json"
     if fmt == "bibtex":
@@ -695,7 +1230,9 @@ def _export_content(format_name: str, papers: list[PaperInput]) -> tuple[str, st
                 lines.append(f"DO  - {paper.doi}")
             if paper.abstract:
                 lines.append(f"AB  - {paper.abstract.replace(chr(10), ' ')}")
-            lines.extend([f"UR  - {safe_external_url(paper.url)}", "DB  - OpenAlex", "ER  - ", ""])
+            lines.extend([f"UR  - {safe_external_url(paper.url)}"])
+            lines.extend(f"N1  - Indexed in: {source}" for source in (paper.sources or ([paper.source] if paper.source else [])))
+            lines.extend(["ER  - ", ""])
             records.append("\n".join(lines))
         return "\n".join(records), "application/x-research-info-systems; charset=utf-8", "research-references.ris"
     raise HTTPException(status_code=404, detail="Unsupported export format. Choose csv, bibtex, ris, or json.")

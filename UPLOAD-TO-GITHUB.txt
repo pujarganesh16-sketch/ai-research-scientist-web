@@ -1,28 +1,20 @@
-AI RESEARCH SCIENTIST — VERCEL MIGRATION
+AI Research Scientist — Multi-source release
 
-Upload these FOUR files to the ROOT of your existing repository:
-  pujarganesh16-sketch/ai-research-scientist-web
+Upload these items into the ROOT of pujarganesh16-sketch/ai-research-scientist-web:
 
-1. app.py
-2. index.html
-3. requirements.txt
-4. vercel.json
+1. app.py       (replace the existing file)
+2. index.html   (replace the existing file)
+3. README.md    (replace the existing deployment documentation)
+4. tests/       (optional but recommended; adds mocked provider tests)
 
-Optional documentation:
-5. README.md (replace the existing README if desired)
-6. tests/test_api.py (optional local automated tests)
+Keep requirements.txt and vercel.json unchanged.
 
-Important:
-- Do not put these files inside a subfolder.
-- Keep app.py, index.html, requirements.txt and vercel.json beside each other at repository root.
-- Your existing index (1).html and starter ZIP are not used by the new FastAPI application. They can be deleted later, after the new deployment works.
-- After committing the four files, open Vercel Project Settings > General and choose FastAPI as the Framework Preset if it is not detected automatically. Then redeploy.
-- Keep the original Render service running until the Vercel app is tested.
+Commit to main. Vercel should deploy automatically.
 
-Environment variables to configure privately in Vercel (do not commit their values):
-- DATABASE_URL (optional; required for persistent bookmarks and search history)
-- OPENALEX_API_KEY (optional)
-- CONTACT_EMAIL (recommended)
-- OPENAI_API_KEY (optional; paid API key)
-- ENABLE_PUBLIC_AI_SYNTHESIS (defaults to false; do not enable public AI use without usage controls)
-- OPENAI_MODEL (optional; default gpt-4.1-mini)
+IMPORTANT ACCESS NOTES:
+- Google Scholar is provided as an external query link only. Google does not provide public bulk-search API access and this app does not scrape it.
+- Scopus is queried inside the app only after SCOPUS_API_KEY and applicable Elsevier product/institution entitlement are configured. SCOPUS_INST_TOKEN may also be required.
+- Web of Science is queried inside the app only after WOS_API_KEY and a valid Clarivate API plan are configured.
+- Semantic Scholar API key is optional. Crossref, arXiv, and Europe PMC use their public APIs.
+
+Add credentials as Vercel Environment Variables only. Never commit API keys to GitHub or paste them into public screenshots.
