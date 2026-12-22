@@ -1,59 +1,22 @@
-AI RESEARCH SCIENTIST — CLEAN PUBLIC INTERFACE + PERFORMANCE RELEASE
+AI RESEARCH SCIENTIST — DEPLOYMENT UPDATE
 
-Purpose
-- Keep one unified research product for visitors.
-- Hide source/provider names, source selectors, provider counters, and technical diagnostics from the public UI.
-- Keep backend data provenance in stored records and exports for academic traceability.
-- Search all public API-connected collections automatically. Licensed collections are added only when server-side credentials are configured.
+Your Vercel Root Directory is already set to: ai-research-scientist-multisource
 
-Files
-- app.py
-- index.html
-- requirements.txt (included unchanged for reference)
-- vercel.json (included unchanged for reference)
-- tests/test_multisource.py
+1. Open GitHub repository: pujarganesh16-sketch/ai-research-scientist-web
+2. Open folder: ai-research-scientist-multisource
+3. Upload/replace app.py and index.html directly inside that folder.
+4. Do not replace requirements.txt or vercel.json.
+5. Commit the two replacements to main.
+6. Vercel should automatically deploy. Check that the new deployment is Ready.
 
-Vercel upload
-Your Vercel Root Directory should remain:
-  ai-research-scientist-multisource
+Changes in this release:
+- Maximum result limit increased to 50 final deduplicated records (not guaranteed for every query).
+- Automatic public APIs now include OpenAIRE, DataCite, DBLP, PubMed, Zenodo and ERIC in addition to existing public providers. CORE remains optional with a free API key. Scopus/Web of Science remain licensed/credential-gated.
+- Added year, publication type, access, minimum citation, and minimum download filters.
+- Added Most cited and Most downloaded (where reported) sorting. Download metrics are currently source-reported for Zenodo and are not comparable across repositories.
+- Citation counts are reported by indexes and are not a measure of quality. Open-access state is not inferred merely from the existence of a PDF URL.
+- Providers remain hidden from the public UI; source provenance remains in records/exports.
 
-Open GitHub repository:
-  pujarganesh16-sketch/ai-research-scientist-web
+Optional Vercel environment variables: CORE_API_KEY, NCBI_API_KEY, OPENAIRE_TOKEN. Existing database and AI environment variables should be preserved. Never commit API keys.
 
-Open the existing ai-research-scientist-multisource folder. Upload/replace ONLY:
-  app.py
-  index.html
-
-Do not upload these files to the repository root. Keep the current requirements.txt, vercel.json, environment variables, and Neon connection unchanged. Commit to main. Vercel should deploy the changes automatically.
-
-Public-facing changes
-- No visible provider/source names or selection controls.
-- No provider counts or provider-status text.
-- No public API docs page (/docs, /redoc, /openapi.json disabled).
-- Technical database/source diagnostics removed from the public HTTP routes.
-- Minimal health probe remains at /api/health for operational verification.
-- Publication URLs, optional PDF links, DOI, and research metadata remain available.
-- Provider provenance stays in data/export fields for scholarly traceability; it is not used as public branding.
-
-Performance profile
-- Searches run concurrently over available sources.
-- Per-source HTTP timeouts reduced to 2s connect / 4s read.
-- Overall source wait bounded to 6.5 seconds; partial results are returned when an upstream is slow.
-- Per-source candidate fetch capped at 10; final result count remains capped by the user's selected limit.
-- Warm-instance search cache increased to 5 minutes.
-- Browser ignores stale responses if a newer search was submitted.
-
-Expected behaviour
-- Free/public sources run automatically: OpenAlex, Semantic Scholar, Crossref, arXiv, and Europe PMC.
-- Scopus and Web of Science are queried only when authorized credentials are configured in Vercel.
-- Google Scholar is not scraped and is not included in automated bulk search.
-- No guarantee is made that every upstream responds on every query; partial results are preferred over a long wait.
-
-Verification
-Run locally:
-  pip install -r requirements.txt
-  python -m unittest discover -s tests -v
-
-After deployment, open the homepage and test a query. /api/health should return {"status":"ok"}. The API docs and infrastructure diagnostic routes are intentionally not public.
-
-The search cache is local to a warm Vercel function instance, not shared across all instances. Actual latency depends on upstream services and Vercel cold starts. This release has local mocked-provider tests; it still requires live production verification.
+Keep Render running until the Vercel deployment and live tests pass.

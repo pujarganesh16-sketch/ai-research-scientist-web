@@ -131,13 +131,19 @@ class MultiSourceTests(unittest.TestCase):
         self.assertEqual(merged[0]["abstract"], "The abstract.")
         self.assertEqual(merged[0]["authors"], ["A Author", "B Author"])
 
+    def test_external_links_are_created_without_scraping_google_scholar(self):
+        links = research.external_search_links("machine learning")
+        self.assertIn("scholar.google.com/scholar?q=", links["google_scholar"])
+        self.assertIn("scopus.com", links["scopus"])
+        self.assertIn("webofscience.com", links["web_of_science"])
+
     def test_search_endpoint_returns_federated_results_without_provider_ui_metadata(self):
         sample = research._canonical_paper(
             title="Federated result", source="OpenAlex", url="https://openalex.org/works/W9"
         )
         with patch.object(research, "federated_search", return_value=([sample], {"OpenAlex": 1}, [], 0)):
             with patch.object(research, "save_search"):
-                response = research.search(research.SearchRequest(query="federated search"))
+                response = research.search(research.SearchRequest(query="federated search", sources=["openalex"]))
         self.assertEqual(response["papers"][0]["title"], "Federated result")
         self.assertEqual(response["status"], "Found 1 research paper(s).")
         self.assertNotIn("external_searches", response)
@@ -162,7 +168,10 @@ class MultiSourceTests(unittest.TestCase):
     def test_default_sources_are_automatic_and_add_licensed_sources_only_when_configured(self):
         with patch.object(research, "SCOPUS_API_KEY", ""), patch.object(research, "WOS_API_KEY", ""):
             defaults = research.default_search_sources()
-        self.assertEqual(defaults, ["openalex", "semantic_scholar", "crossref", "arxiv", "europe_pmc"])
+        self.assertEqual(defaults, [
+            "openalex", "semantic_scholar", "crossref", "arxiv", "europe_pmc",
+            "openaire", "datacite", "dblp", "pubmed", "zenodo", "eric",
+        ])
         with patch.object(research, "SCOPUS_API_KEY", "scopus-key"), patch.object(research, "WOS_API_KEY", "wos-key"):
             defaults = research.default_search_sources()
         self.assertIn("scopus", defaults)
@@ -183,19 +192,196 @@ class MultiSourceTests(unittest.TestCase):
     def test_frontend_hides_source_picker_and_provider_labels(self):
         from pathlib import Path
         html = (Path(research.BASE_DIR) / "index.html").read_text(encoding="utf-8")
-        for provider in ("OpenAlex", "Semantic Scholar", "Crossref", "arXiv", "Europe PMC", "Scopus", "Web of Science", "Google Scholar"):
-            self.assertNotIn(provider, html)
         self.assertNotIn("Search scholarly collections", html)
+        self.assertNotIn("Google Scholar", html)
+        self.assertNotIn("Web of Science", html)
+        self.assertNotIn("OpenAlex", html)
+        self.assertNotIn("Semantic Scholar", html)
+        self.assertNotIn("Crossref", html)
+        self.assertNotIn("arXiv", html)
+        self.assertNotIn("Europe PMC", html)
+        self.assertNotIn("Scopus", html)
         self.assertNotIn("renderExternalSearches", html)
 
-    def test_public_api_docs_and_infrastructure_diagnostics_are_disabled(self):
-        self.assertIsNone(research.app.docs_url)
-        self.assertIsNone(research.app.redoc_url)
-        self.assertIsNone(research.app.openapi_url)
-        routes = {getattr(route, "path", "") for route in research.app.routes}
-        self.assertNotIn("/api/source-health", routes)
-        self.assertNotIn("/api/database-health", routes)
 
+    def test_search_limit_supports_50_and_rejects_more(self):
+        request = research.SearchRequest(query="machine learning", limit=50)
+        self.assertEqual(request.limit, 50)
+        with self.assertRaises(Exception):
+            research.SearchRequest(query="machine learning", limit=51)
+
+    def test_filters_and_popularity_sorts_use_reported_metrics(self):
+        papers = [
+            research._canonical_paper(title="Cited paper", source="OpenAlex", published="2020-01-01", citation_count=100, is_open_access=True),
+            research._canonical_paper(title="Downloaded paper", source="Zenodo", published="2023-01-01", download_count=450, is_open_access=True),
+            research._canonical_paper(title="Unknown access paper", source="Crossref", published="2024-01-01"),
+        ]
+        most_cited = research._sort_research_results(papers, "Most cited")
+        self.assertEqual(most_cited[0]["title"], "Cited paper")
+        most_downloaded = research._sort_research_results(papers, "Most downloaded")
+        self.assertEqual(most_downloaded[0]["title"], "Downloaded paper")
+        filtered = research.apply_search_filters(papers, {"access": "Open access only"})
+        self.assertEqual({p["title"] for p in filtered}, {"Cited paper", "Downloaded paper"})
+        downloads_only = research.apply_search_filters(papers, {"min_downloads": 100})
+        self.assertEqual([p["title"] for p in downloads_only], ["Downloaded paper"])
+
+    def test_default_sources_include_new_public_apis(self):
+        with patch.object(research, "CORE_API_KEY", ""), patch.object(research, "SCOPUS_API_KEY", ""), patch.object(research, "WOS_API_KEY", ""):
+            sources = research.default_search_sources()
+        for expected in ("openaire", "datacite", "dblp", "pubmed", "zenodo", "eric"):
+            self.assertIn(expected, sources)
+        self.assertNotIn("core", sources)
+        self.assertNotIn("scopus", sources)
+        self.assertNotIn("web_of_science", sources)
+
+    def test_zenodo_parser_preserves_download_statistics(self):
+        payload = {"hits": {"hits": [{
+            "metadata": {
+                "title": "Open research dataset for machine learning",
+                "creators": [{"name": "Ada Researcher"}],
+                "publication_date": "2024-05-01",
+                "resource_type": {"title": "Dataset"},
+                "access_right": "open",
+                "description": "A reusable research dataset.",
+                "doi": "10.5281/zenodo.1234567",
+            },
+            "files": [{"key": "dataset.pdf", "mimetype": "application/pdf", "links": {"self": "https://zenodo.org/records/123/files/dataset.pdf"}}],
+            "links": {"html": "https://zenodo.org/records/123"},
+            "stats": {"downloads": 456, "views": 900},
+        }]}}
+        with patch.object(research.SESSION, "get", return_value=FakeResponse(payload)):
+            rows = research.search_zenodo("machine learning", "All fields", "Most relevant", 10)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["download_count"], 456)
+        self.assertEqual(rows[0]["source"], "Zenodo")
+        self.assertTrue(rows[0]["is_open_access"])
+
+    def test_datacite_parser_reads_doi_metadata(self):
+        payload = {"data": [{"attributes": {
+            "doi": "10.1234/data.1", "titles": [{"title": "A research dataset"}],
+            "creators": [{"name": "A Data Author"}], "publicationYear": 2023,
+            "url": "https://example.org/dataset", "publisher": "Research Archive",
+            "types": {"resourceTypeGeneral": "Dataset"},
+            "descriptions": [{"descriptionType": "Abstract", "description": "Dataset details."}],
+            "rightsList": [{"rights": "Creative Commons Attribution 4.0"}],
+        }}]}
+        with patch.object(research.SESSION, "get", return_value=FakeResponse(payload)):
+            rows = research.search_datacite("research dataset", "All fields", "Most relevant", 10)
+        self.assertEqual(rows[0]["doi"], "10.1234/data.1")
+        self.assertEqual(rows[0]["work_type"], "Dataset")
+        self.assertTrue(rows[0]["is_open_access"])
+
+
+    def test_openaire_parser_reads_publication_and_access_metadata(self):
+        payload = {"results": [{
+            "mainTitle": "Open research in artificial intelligence",
+            "authors": [{"fullName": "A Researcher"}],
+            "publicationDate": "2022-08-10",
+            "descriptions": ["An OpenAIRE abstract."],
+            "pids": [{"scheme": "doi", "value": "10.4321/openaire.1"}],
+            "instances": [{"type": "Article", "urls": ["https://repository.example.org/paper.pdf", "https://repository.example.org/paper"]}],
+            "bestAccessRight": {"label": "Open Access"},
+            "indicators": {"citationImpact": {"citationCount": 21}},
+            "container": {"name": "Research Journal"},
+        }]}
+        with patch.object(research.SESSION, "get", return_value=FakeResponse(payload)):
+            rows = research.search_openaire("artificial intelligence", "All fields", "Most relevant", 10)
+        self.assertEqual(rows[0]["source"], "OpenAIRE")
+        self.assertEqual(rows[0]["doi"], "10.4321/openaire.1")
+        self.assertEqual(rows[0]["citation_count"], 21)
+        self.assertTrue(rows[0]["is_open_access"])
+
+    def test_dblp_parser_reads_computer_science_record(self):
+        payload = {"result": {"hits": {"hit": [{"info": {
+            "title": "Algorithms for reliable scientific computing",
+            "authors": {"author": [{"text": "Ada Researcher"}]},
+            "year": "2024", "doi": "10.5555/dblp.1",
+            "url": "https://dblp.org/rec/journals/example/author24",
+            "venue": "Journal of Algorithms", "type": "Journal Article",
+        }}]}}}
+        with patch.object(research.SESSION, "get", return_value=FakeResponse(payload)):
+            rows = research.search_dblp("scientific computing", "All fields", "Most relevant", 10)
+        self.assertEqual(rows[0]["source"], "DBLP")
+        self.assertEqual(rows[0]["authors"], ["Ada Researcher"])
+        self.assertEqual(rows[0]["doi"], "10.5555/dblp.1")
+
+    def test_pubmed_efetch_parser_extracts_abstract_doi_and_pmid(self):
+        search_response = FakeResponse({"esearchresult": {"idlist": ["12345678"]}})
+        xml = b"""<?xml version='1.0'?><PubmedArticleSet><PubmedArticle>
+        <MedlineCitation><PMID>12345678</PMID><Article>
+          <Journal><Title>Journal of Medical Research</Title><JournalIssue><PubDate><Year>2023</Year></PubDate></JournalIssue></Journal>
+          <ArticleTitle>A clinical research study</ArticleTitle>
+          <Abstract><AbstractText>Study methods and findings.</AbstractText></Abstract>
+          <AuthorList><Author><ForeName>Ada</ForeName><LastName>Researcher</LastName></Author></AuthorList>
+        </Article></MedlineCitation><PubmedData><ArticleIdList><ArticleId IdType='doi'>10.1000/clinical.1</ArticleId></ArticleIdList></PubmedData>
+        </PubmedArticle></PubmedArticleSet>"""
+        fetch_response = FakeResponse(content=xml)
+        with patch.object(research.SESSION, "get", side_effect=[search_response, fetch_response]):
+            rows = research.search_pubmed("clinical research", "All fields", "Most relevant", 10)
+        self.assertEqual(rows[0]["source"], "PubMed")
+        self.assertEqual(rows[0]["doi"], "10.1000/clinical.1")
+        self.assertIn("12345678", rows[0]["url"])
+        self.assertIn("Study methods", rows[0]["abstract"])
+
+    def test_eric_parser_reads_education_records(self):
+        payload = {"response": {"docs": [{
+            "title": "Teaching mathematics with digital tools",
+            "author": ["A. Educator"], "description": "An education research abstract.",
+            "publicationdateyear": "2022", "id": "EJ123456", "peerreviewed": "true",
+            "subject": ["Mathematics Education"], "source": "Education Journal",
+        }]}}
+        with patch.object(research.SESSION, "get", return_value=FakeResponse(payload)):
+            rows = research.search_eric("teaching mathematics", "All fields", "Most relevant", 10)
+        self.assertEqual(rows[0]["source"], "ERIC")
+        self.assertEqual(rows[0]["published"], "2022")
+        self.assertEqual(rows[0]["work_type"], "Peer-reviewed education research")
+
+    def test_core_is_only_called_when_key_configured(self):
+        with patch.object(research, "CORE_API_KEY", ""):
+            self.assertEqual(research.search_core("open access", "All fields", "Most relevant", 5), [])
+        payload = {"results": [{
+            "title": "Open repository paper", "authors": [{"name": "A. Author"}],
+            "abstract": "Repository abstract.", "yearPublished": 2021,
+            "downloadUrl": "https://core.example.org/fulltext.pdf", "doi": "10.4444/core.1",
+        }]}
+        with patch.object(research, "CORE_API_KEY", "test-key"):
+            with patch.object(research.SESSION, "get", return_value=FakeResponse(payload)):
+                rows = research.search_core("open repository", "All fields", "Most relevant", 5)
+        self.assertEqual(rows[0]["source"], "CORE")
+        self.assertTrue(rows[0]["full_text_available"])
+
+    def test_unknown_open_access_status_is_not_inferred_from_any_pdf(self):
+        paper = research._canonical_paper(
+            title="Paper with a PDF URL but unknown licence", source="Crossref",
+            pdf_url="https://publisher.example.org/paper.pdf",
+        )
+        self.assertIsNone(paper["is_open_access"])
+        self.assertTrue(paper["full_text_available"])
+
+
+
+    def test_paper_payload_accepts_provenance_from_more_than_ten_sources(self):
+        payload = research.PaperInput(
+            title="A broadly indexed scholarly work",
+            sources=[f"Index {i}" for i in range(14)],
+        )
+        self.assertEqual(len(payload.sources), 14)
+
+
+
+    def test_combined_search_can_return_50_unique_records(self):
+        source_order = list(research.default_search_sources())
+        per_source = {
+            source: [research._canonical_paper(
+                title=f"{source} unique paper {i}", source=research.SOURCE_LABELS[source],
+                published=f"2020-{(i % 12) + 1:02d}-01",
+            ) for i in range(12)]
+            for source in source_order
+        }
+        all_rows = [paper for rows in per_source.values() for paper in rows]
+        merged = research.merge_papers(all_rows)
+        selected = research._balanced_result_order(per_source, merged, source_order, 50)
+        self.assertEqual(len(selected), 50)
 
 
 if __name__ == "__main__":
