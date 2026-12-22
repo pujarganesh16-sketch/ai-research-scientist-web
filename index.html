@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1020">
   <meta name="description" content="AI Research Scientist — discover scholarly literature, examine papers, compare studies, and organize research.">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>AI Research Scientist — Research Workspace</title>
   <style>
     :root{--bg:#0b1020;--panel:#111a2e;--panel2:#15213a;--line:rgba(189,203,240,.13);--text:#f4f6ff;--muted:#9aa8c5;--purple:#9b82ff;--pink:#ec82c5;--cyan:#70d8e8;--green:#7fe0b6;--red:#ff9eaa;--radius:20px;--shadow:0 20px 60px rgba(0,0,0,.23)}
@@ -66,7 +67,7 @@
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
-  const state = { papers: [], selected: new Set(), query: "" };
+  const state = { papers: [], selected: new Set(), query: "", requestToken: 0 };
   const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[ch]));
   const safeLink = (value) => {
     try { const url = new URL(String(value || "")); return url.protocol === "https:" ? url.href : ""; } catch { return ""; }
@@ -101,10 +102,7 @@
       const accessNote = pdfUrl ? '<span class="access-note">Full-text PDF available</span>' : '<span class="access-note">Full-text access may depend on the publisher.</span>';
       const publicationLink = publicationUrl ? `<a href="${escapeHtml(publicationUrl)}" target="_blank" rel="noopener noreferrer">View publication ↗</a>` : "";
       const pdfLink = pdfUrl ? `<a class="pdf-link" href="${escapeHtml(pdfUrl)}" target="_blank" rel="noopener noreferrer">Read full text (PDF) ↗</a>` : "";
-      const providerLabels = new Set(["openalex", "semantic scholar", "crossref", "arxiv", "europe pmc", "scopus", "web of science"]);
-      const publisherName = String(paper.source_name || "").trim();
-      const publisher = publisherName && !providerLabels.has(publisherName.toLowerCase()) ? `<span class="doi">${escapeHtml(publisherName)}</span>` : "";
-      return `<article class="paper"><div class="paper-top"><span>${escapeHtml(paper.work_type || "Scholarly work")}</span><span>${escapeHtml(year)}</span></div><h3>${titleMarkup}</h3><p class="authors">${authors}</p><div class="tags">${tags}</div><details><summary>Explore abstract</summary><p class="abstract">${abstract}</p></details><div class="paper-links">${pdfLink}${publicationLink}${accessNote}</div><div class="paper-foot"><label class="paper-select"><input type="checkbox" data-select="${index}" ${state.selected.has(index) ? "checked" : ""}> Select for research actions</label><span class="doi">${paper.doi ? `DOI: ${escapeHtml(paper.doi)}` : ""} ${publisher}</span></div></article>`;
+      return `<article class="paper"><div class="paper-top"><span>${escapeHtml(paper.work_type || "Scholarly work")}</span><span>${escapeHtml(year)}</span></div><h3>${titleMarkup}</h3><p class="authors">${authors}</p><div class="tags">${tags}</div><details><summary>Explore abstract</summary><p class="abstract">${abstract}</p></details><div class="paper-links">${pdfLink}${publicationLink}${accessNote}</div><div class="paper-foot"><label class="paper-select"><input type="checkbox" data-select="${index}" ${state.selected.has(index) ? "checked" : ""}> Select for research actions</label><span class="doi">${paper.doi ? `DOI: ${escapeHtml(paper.doi)}` : ""}</span></div></article>`;
     }).join("");
     document.querySelectorAll("[data-select]").forEach((checkbox) => checkbox.addEventListener("change", () => { const index = Number(checkbox.dataset.select); if (checkbox.checked) state.selected.add(index); else state.selected.delete(index); updateActionButtons(); }));
   }
@@ -123,14 +121,16 @@
     const query = String(queryOverride ?? $("query").value).trim();
     if (!query) { setNotice("searchStatus", "Please enter a research topic.", "error"); $("query").focus(); return; }
     $("query").value = query;
+    const requestToken = ++state.requestToken;
     $("searchBtn").disabled = true;
     $("searchBtn").innerHTML = '<span class="loading"><i class="spinner"></i> Searching</span>';
-    setNotice("searchStatus", "Searching scholarly literature…");
+    setNotice("searchStatus", "Searching research literature…");
     try {
       const result = await api("/api/search", {
         method: "POST",
         body: JSON.stringify({ query, field: $("field").value, sort: $("sort").value, limit: Number($("limit").value) })
       });
+      if (requestToken !== state.requestToken) return;
       state.papers = result.papers || [];
       state.selected.clear();
       state.query = query;
@@ -144,13 +144,16 @@
       updateActionButtons();
       loadHistory();
     } catch (error) {
+      if (requestToken !== state.requestToken) return;
       const message = String(error.message || "");
       setNotice("searchStatus", /timeout|temporarily|provider|upstream|502|503|504/i.test(message)
         ? "Search is taking longer than expected. Please try again in a moment."
         : "We couldn't complete this search. Please try again.", "error");
     } finally {
-      $("searchBtn").disabled = false;
-      $("searchBtn").textContent = "⌕ Explore papers";
+      if (requestToken === state.requestToken) {
+        $("searchBtn").disabled = false;
+        $("searchBtn").textContent = "⌕ Explore papers";
+      }
     }
   }
   function renderList(id, rows, type) {

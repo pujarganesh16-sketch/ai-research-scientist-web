@@ -131,19 +131,13 @@ class MultiSourceTests(unittest.TestCase):
         self.assertEqual(merged[0]["abstract"], "The abstract.")
         self.assertEqual(merged[0]["authors"], ["A Author", "B Author"])
 
-    def test_external_links_are_created_without_scraping_google_scholar(self):
-        links = research.external_search_links("machine learning")
-        self.assertIn("scholar.google.com/scholar?q=", links["google_scholar"])
-        self.assertIn("scopus.com", links["scopus"])
-        self.assertIn("webofscience.com", links["web_of_science"])
-
     def test_search_endpoint_returns_federated_results_without_provider_ui_metadata(self):
         sample = research._canonical_paper(
             title="Federated result", source="OpenAlex", url="https://openalex.org/works/W9"
         )
         with patch.object(research, "federated_search", return_value=([sample], {"OpenAlex": 1}, [], 0)):
             with patch.object(research, "save_search"):
-                response = research.search(research.SearchRequest(query="federated search", sources=["openalex"]))
+                response = research.search(research.SearchRequest(query="federated search"))
         self.assertEqual(response["papers"][0]["title"], "Federated result")
         self.assertEqual(response["status"], "Found 1 research paper(s).")
         self.assertNotIn("external_searches", response)
@@ -189,10 +183,18 @@ class MultiSourceTests(unittest.TestCase):
     def test_frontend_hides_source_picker_and_provider_labels(self):
         from pathlib import Path
         html = (Path(research.BASE_DIR) / "index.html").read_text(encoding="utf-8")
+        for provider in ("OpenAlex", "Semantic Scholar", "Crossref", "arXiv", "Europe PMC", "Scopus", "Web of Science", "Google Scholar"):
+            self.assertNotIn(provider, html)
         self.assertNotIn("Search scholarly collections", html)
-        self.assertNotIn("Google Scholar", html)
-        self.assertNotIn("Web of Science", html)
         self.assertNotIn("renderExternalSearches", html)
+
+    def test_public_api_docs_and_infrastructure_diagnostics_are_disabled(self):
+        self.assertIsNone(research.app.docs_url)
+        self.assertIsNone(research.app.redoc_url)
+        self.assertIsNone(research.app.openapi_url)
+        routes = {getattr(route, "path", "") for route in research.app.routes}
+        self.assertNotIn("/api/source-health", routes)
+        self.assertNotIn("/api/database-health", routes)
 
 
 

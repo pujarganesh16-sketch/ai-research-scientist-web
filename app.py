@@ -42,7 +42,7 @@ except ImportError:  # Database features remain optional.
     psycopg = None
 
 APP_NAME = "AI Research Scientist"
-APP_VERSION = "5.0.0-multisource"
+APP_VERSION = "5.1.0-public-clean"
 OPENALEX_API = "https://api.openalex.org/works"
 OPENALEX_API_KEY = os.getenv("OPENALEX_API_KEY", "").strip()
 SEMANTIC_SCHOLAR_API_KEY = os.getenv("SEMANTIC_SCHOLAR_API_KEY", "").strip()
@@ -70,7 +70,7 @@ SOURCE_LABELS = {
 MAX_ABSTRACT_CHARS = 12_000
 MAX_SYNTHESIS_PAPERS = 8
 MAX_SYNTHESIS_ABSTRACT_CHARS = 1_800
-SEARCH_CACHE_TTL_SECONDS = 120
+SEARCH_CACHE_TTL_SECONDS = 300
 SEARCH_CACHE_MAX_ENTRIES = 80
 SEARCH_CACHE: OrderedDict[tuple, tuple[float, Any]] = OrderedDict()
 SEARCH_CACHE_LOCK = Lock()
@@ -113,6 +113,9 @@ BASE_DIR = Path(__file__).resolve().parent
 app = FastAPI(
     title=APP_NAME,
     version=APP_VERSION,
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
     description=(
         "Research workspace API for scholarly paper discovery, analytics, "
         "paper comparison, optional AI synthesis, bookmarks, history, and exports."
@@ -125,11 +128,6 @@ class SearchRequest(BaseModel):
     field: Literal["All fields", "Title", "Author", "Abstract"] = "All fields"
     sort: Literal["Most relevant", "Newest first"] = "Most relevant"
     limit: int = Field(default=10, ge=1, le=MAX_RESULTS)
-    # Source selection is automatic. The public interface never exposes provider controls.
-    # Licensed indexes are included only when valid server-side credentials are configured.
-    sources: list[Literal["openalex", "semantic_scholar", "crossref", "arxiv", "europe_pmc", "scopus", "web_of_science"]] | None = Field(
-        default=None, max_length=7
-    )
 
 
 class PaperInput(BaseModel):
@@ -334,7 +332,7 @@ def openalex_search_params(query: str, field: str, sort: str, limit: int) -> dic
 
 
 def request_openalex(params: dict[str, Any]) -> dict[str, Any]:
-    response = SESSION.get(OPENALEX_API, params=params, timeout=(3, 8))
+    response = SESSION.get(OPENALEX_API, params=params, timeout=(2, 4))
     response.raise_for_status()
     if len(response.content) > 15_000_000:
         raise RuntimeError("OpenAlex returned an unexpectedly large response.")
@@ -427,7 +425,7 @@ def search_semantic_scholar(query: str, field: str, sort: str, limit: int) -> li
         headers["x-api-key"] = SEMANTIC_SCHOLAR_API_KEY
     response = SESSION.get(
         "https://api.semanticscholar.org/graph/v1/paper/search",
-        params=params, headers=headers, timeout=(3, 7),
+        params=params, headers=headers, timeout=(2, 4),
     )
     response.raise_for_status()
     items = response.json().get("data") or []
@@ -462,7 +460,7 @@ def search_crossref(query: str, field: str, sort: str, limit: int) -> list[dict[
         params["query.bibliographic"] = query
     if sort == "Newest first":
         params.update({"sort": "published", "order": "desc"})
-    response = SESSION.get("https://api.crossref.org/works", params=params, timeout=(3, 7))
+    response = SESSION.get("https://api.crossref.org/works", params=params, timeout=(2, 4))
     response.raise_for_status()
     message = response.json().get("message") or {}
     papers = []
@@ -507,7 +505,7 @@ def search_arxiv(query: str, field: str, sort: str, limit: int) -> list[dict[str
         "sortBy": "submittedDate" if sort == "Newest first" else "relevance",
         "sortOrder": "descending",
     }
-    response = SESSION.get("https://export.arxiv.org/api/query", params=params, headers={"Accept": "application/atom+xml"}, timeout=(3, 8))
+    response = SESSION.get("https://export.arxiv.org/api/query", params=params, headers={"Accept": "application/atom+xml"}, timeout=(2, 4))
     response.raise_for_status()
     root = ET.fromstring(response.content)
     ns = {"atom": "http://www.w3.org/2005/Atom", "arxiv": "http://arxiv.org/schemas/atom"}
@@ -545,7 +543,7 @@ def search_europe_pmc(query: str, field: str, sort: str, limit: int) -> list[dic
     }
     if sort == "Newest first":
         params["sort_date"] = "DESC"
-    response = SESSION.get("https://www.ebi.ac.uk/europepmc/webservices/rest/search", params=params, timeout=(3, 7))
+    response = SESSION.get("https://www.ebi.ac.uk/europepmc/webservices/rest/search", params=params, timeout=(2, 4))
     response.raise_for_status()
     items = (response.json().get("resultList") or {}).get("result") or []
     papers = []
@@ -596,7 +594,7 @@ def search_scopus(query: str, field: str, sort: str, limit: int) -> list[dict[st
     params = {"query": _scopus_query(query, field), "count": limit, "start": 0, "view": "STANDARD"}
     if sort == "Newest first":
         params["sort"] = "-coverDate"
-    response = SESSION.get("https://api.elsevier.com/content/search/scopus", params=params, headers=headers, timeout=(3, 7))
+    response = SESSION.get("https://api.elsevier.com/content/search/scopus", params=params, headers=headers, timeout=(2, 4))
     response.raise_for_status()
     entries = ((response.json().get("search-results") or {}).get("entry") or [])
     papers = []
@@ -693,7 +691,7 @@ def search_web_of_science(query: str, field: str, sort: str, limit: int) -> list
         params["sortField"] = "RS+D"
     response = SESSION.get(
         "https://api.clarivate.com/apis/wos-starter/v1/documents",
-        params=params, headers={"X-ApiKey": WOS_API_KEY, "Accept": "application/json"}, timeout=(3, 7),
+        params=params, headers={"X-ApiKey": WOS_API_KEY, "Accept": "application/json"}, timeout=(2, 4),
     )
     response.raise_for_status()
     payload = response.json()
@@ -799,15 +797,6 @@ def merge_papers(papers: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [merged[key] for key in order]
 
 
-def external_search_links(query: str) -> dict[str, str]:
-    encoded = quote_plus(query)
-    return {
-        "google_scholar": f"https://scholar.google.com/scholar?q={encoded}",
-        "scopus": f"https://www.scopus.com/results/results.uri?sort=plf-f&src=s&st1={encoded}",
-        "web_of_science": "https://www.webofscience.com/wos/woscc/basic-search",
-    }
-
-
 def default_search_sources() -> list[str]:
     """Use all public API sources automatically; add licensed sources only when configured."""
     sources = ["openalex", "semantic_scholar", "crossref", "arxiv", "europe_pmc"]
@@ -898,9 +887,8 @@ def federated_search(query: str, field: str, sort: str, limit: int, sources: lis
     if not runnable:
         return [], {}, not_configured, 0
 
-    # Keep the requested limit as the final total, not a per-provider multiplier.
-    # A modest per-provider fetch gives the merge enough candidates without flooding the UI.
-    per_source_limit = min(max(limit, 6), 12)
+    # Fetch modest batches concurrently, then cap the final unified result set.
+    per_source_limit = min(max(limit, 6), 10)
     cache_key = (query.casefold(), field, sort, limit, tuple(runnable))
     now = time.monotonic()
     with SEARCH_CACHE_LOCK:
@@ -919,7 +907,7 @@ def federated_search(query: str, field: str, sort: str, limit: int, sources: lis
         for source in runnable
     }
     try:
-        done, pending = wait(futures, timeout=10.5)
+        done, pending = wait(futures, timeout=6.5)
         for future in done:
             source = futures[future]
             try:
@@ -1048,15 +1036,10 @@ def homepage():
     return FileResponse(BASE_DIR / "index.html", media_type="text/html")
 
 
-@app.get("/api/health")
+@app.get("/api/health", include_in_schema=False)
 def health():
-    return {
-        "status": "ok",
-        "application": APP_NAME,
-        "version": APP_VERSION,
-        "database_configured": bool(DATABASE_URL),
-        "ai_synthesis_enabled": bool(ENABLE_PUBLIC_AI_SYNTHESIS and OPENAI_API_KEY),
-    }
+    # Minimal operational probe; infrastructure details stay private.
+    return {"status": "ok"}
 
 
 @app.post("/api/search")
@@ -1066,7 +1049,7 @@ def search(body: SearchRequest):
     if not query:
         raise HTTPException(status_code=422, detail="Enter a topic to start your research.")
 
-    selected = body.sources if body.sources is not None else default_search_sources()
+    selected = default_search_sources()
 
     try:
         papers, source_counts, not_ready, duplicates_removed = federated_search(
@@ -1192,36 +1175,6 @@ def get_history(limit: int = 25):
         log.exception("Search history load failed")
         raise HTTPException(status_code=503, detail="Could not load search history. Verify DATABASE_URL.") from exc
 
-
-@app.get("/api/database-health")
-def database_health():
-    if not DATABASE_URL or psycopg is None:
-        return {"ok": False, "configured": False, "message": "DATABASE_URL is not configured. Search and exports still work; library and history need PostgreSQL."}
-    try:
-        with connect_database() as connection:
-            with connection.cursor() as cursor:
-                ensure_database_tables(cursor)
-                cursor.execute("SELECT current_timestamp")
-                server_time = cursor.fetchone()[0]
-                cursor.execute("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'")
-                table_count = cursor.fetchone()[0]
-        return {"ok": True, "configured": True, "public_table_count": table_count, "server_time_utc": server_time.isoformat()}
-    except Exception:
-        log.exception("Database health check failed")
-        return {"ok": False, "configured": True, "message": "Database connection failed. Check DATABASE_URL in Vercel settings; do not expose its value."}
-
-
-@app.get("/api/source-health")
-def source_health():
-    started = time.perf_counter()
-    try:
-        payload = request_openalex({"search": "machine learning", "per-page": 1, "select": "id,display_name"})
-        count = len(payload.get("results", []))
-        elapsed = int((time.perf_counter() - started) * 1000)
-        return {"ok": True, "provider": "OpenAlex", "reachable": True, "test_records": count, "response_ms": elapsed}
-    except Exception as exc:
-        log.exception("OpenAlex health check failed")
-        return {"ok": False, "provider": "OpenAlex", "reachable": False, "message": f"Connection test failed ({type(exc).__name__})."}
 
 
 @app.post("/api/ai-synthesis")

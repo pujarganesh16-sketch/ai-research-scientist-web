@@ -1,0 +1,59 @@
+AI RESEARCH SCIENTIST — CLEAN PUBLIC INTERFACE + PERFORMANCE RELEASE
+
+Purpose
+- Keep one unified research product for visitors.
+- Hide source/provider names, source selectors, provider counters, and technical diagnostics from the public UI.
+- Keep backend data provenance in stored records and exports for academic traceability.
+- Search all public API-connected collections automatically. Licensed collections are added only when server-side credentials are configured.
+
+Files
+- app.py
+- index.html
+- requirements.txt (included unchanged for reference)
+- vercel.json (included unchanged for reference)
+- tests/test_multisource.py
+
+Vercel upload
+Your Vercel Root Directory should remain:
+  ai-research-scientist-multisource
+
+Open GitHub repository:
+  pujarganesh16-sketch/ai-research-scientist-web
+
+Open the existing ai-research-scientist-multisource folder. Upload/replace ONLY:
+  app.py
+  index.html
+
+Do not upload these files to the repository root. Keep the current requirements.txt, vercel.json, environment variables, and Neon connection unchanged. Commit to main. Vercel should deploy the changes automatically.
+
+Public-facing changes
+- No visible provider/source names or selection controls.
+- No provider counts or provider-status text.
+- No public API docs page (/docs, /redoc, /openapi.json disabled).
+- Technical database/source diagnostics removed from the public HTTP routes.
+- Minimal health probe remains at /api/health for operational verification.
+- Publication URLs, optional PDF links, DOI, and research metadata remain available.
+- Provider provenance stays in data/export fields for scholarly traceability; it is not used as public branding.
+
+Performance profile
+- Searches run concurrently over available sources.
+- Per-source HTTP timeouts reduced to 2s connect / 4s read.
+- Overall source wait bounded to 6.5 seconds; partial results are returned when an upstream is slow.
+- Per-source candidate fetch capped at 10; final result count remains capped by the user's selected limit.
+- Warm-instance search cache increased to 5 minutes.
+- Browser ignores stale responses if a newer search was submitted.
+
+Expected behaviour
+- Free/public sources run automatically: OpenAlex, Semantic Scholar, Crossref, arXiv, and Europe PMC.
+- Scopus and Web of Science are queried only when authorized credentials are configured in Vercel.
+- Google Scholar is not scraped and is not included in automated bulk search.
+- No guarantee is made that every upstream responds on every query; partial results are preferred over a long wait.
+
+Verification
+Run locally:
+  pip install -r requirements.txt
+  python -m unittest discover -s tests -v
+
+After deployment, open the homepage and test a query. /api/health should return {"status":"ok"}. The API docs and infrastructure diagnostic routes are intentionally not public.
+
+The search cache is local to a warm Vercel function instance, not shared across all instances. Actual latency depends on upstream services and Vercel cold starts. This release has local mocked-provider tests; it still requires live production verification.
