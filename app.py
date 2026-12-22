@@ -138,14 +138,12 @@ app = FastAPI(
 class SearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=MAX_QUERY_CHARS)
     field: Literal["All fields", "Title", "Author", "Abstract"] = "All fields"
-    sort: Literal["Most relevant", "Newest first", "Most cited", "Most downloaded", "Open access first"] = "Most relevant"
+    sort: Literal["Most relevant", "Newest first", "Most downloaded", "Most viewed", "Open access first"] = "Most relevant"
     limit: int = Field(default=10, ge=1, le=MAX_RESULTS)
     year_from: int | None = Field(default=None, ge=1800, le=2100)
     year_to: int | None = Field(default=None, ge=1800, le=2100)
     work_type: Literal["All types", "Journal article", "Conference paper", "Preprint", "Review", "Book", "Dataset"] = "All types"
     access: Literal["Any access", "Open access only", "PDF available"] = "Any access"
-    min_citations: int | None = Field(default=None, ge=0, le=100_000_000)
-    min_downloads: int | None = Field(default=None, ge=0, le=100_000_000)
     # Source selection is automatic; public visitors do not see infrastructure controls.
     # Optional paid indexes are included only when server-side access credentials exist.
     sources: list[str] | None = Field(default=None, max_length=20)
@@ -167,6 +165,8 @@ class PaperInput(BaseModel):
     citation_count_source: str | None = None
     download_count: int | None = None
     download_count_source: str | None = None
+    view_count: int | None = None
+    view_count_source: str | None = None
     is_open_access: bool | None = None
     full_text_available: bool | None = None
 
@@ -400,7 +400,7 @@ def _canonical_paper(
     *, title: Any, authors: Any = None, abstract: Any = "", published: Any = "",
     url: Any = "", pdf_url: Any = "", doi: Any = "", categories: Any = None,
     work_type: Any = "", source: str, source_name: Any = "", citation_count: Any = None,
-    download_count: Any = None, is_open_access: Any = None, full_text_available: Any = None,
+    download_count: Any = None, view_count: Any = None, is_open_access: Any = None, full_text_available: Any = None,
 ) -> dict[str, Any] | None:
     clean_title = " ".join(str(title or "").split())
     if not clean_title or clean_title.lower() in {"untitled", "untitled paper", "no title"}:
@@ -426,6 +426,10 @@ def _canonical_paper(
         downloads = max(0, int(download_count)) if download_count is not None else None
     except (ValueError, TypeError):
         downloads = None
+    try:
+        views = max(0, int(view_count)) if view_count is not None else None
+    except (ValueError, TypeError):
+        views = None
     published_text = str(published or "")[:20]
     oa_value = bool(is_open_access) if is_open_access is not None else None
     full_text_value = bool(full_text_available) if full_text_available is not None else bool(pdf)
@@ -452,6 +456,8 @@ def _canonical_paper(
         "citation_count_source": source if citations is not None else None,
         "download_count": downloads,
         "download_count_source": source if downloads is not None else None,
+        "view_count": views,
+        "view_count_source": source if views is not None else None,
     }
 
 
@@ -868,11 +874,10 @@ def search_zenodo(query: str, field: str, sort: str, limit: int) -> list[dict[st
             url=url, pdf_url=pdf_url, doi=doi,
             categories=[resource_label], work_type=resource_label,
             source="Zenodo", source_name="Zenodo repository",
-            download_count=stats.get("downloads"),
+            download_count=stats.get("downloads"), view_count=stats.get("views"),
             is_open_access=(access_right == "open"), full_text_available=bool(pdf_url),
         )
         if paper:
-            paper["view_count"] = stats.get("views")
             papers.append(paper)
     return papers
 
@@ -1165,14 +1170,19 @@ def merge_papers(papers: list[dict[str, Any]]) -> list[dict[str, Any]]:
         else:
             target["citation_count"] = None
             target["citation_count_source"] = None
-        download_candidates = [(p.get("download_count"), p.get("source")) for p in (target, paper) if isinstance(p.get("download_count"), int)]
-        if download_candidates:
-            best_downloads, best_download_source = max(download_candidates, key=lambda item: item[0])
-            target["download_count"] = best_downloads
-            target["download_count_source"] = best_download_source
-        else:
-            target["download_count"] = None
-            target["download_count_source"] = None
+        for metric in ("download_count", "view_count"):
+            metric_candidates = [
+                (p.get(metric), p.get("source"))
+                for p in (target, paper)
+                if isinstance(p.get(metric), int) and not isinstance(p.get(metric), bool)
+            ]
+            if metric_candidates:
+                best_value, best_source = max(metric_candidates, key=lambda item: item[0])
+                target[metric] = best_value
+                target[f"{metric}_source"] = best_source
+            else:
+                target[metric] = None
+                target[f"{metric}_source"] = None
         oa_values = [p.get("is_open_access") for p in (target, paper) if p.get("is_open_access") is not None]
         target["is_open_access"] = (any(bool(value) for value in oa_values) if oa_values else None)
         target["full_text_available"] = bool(target.get("pdf_url") or paper.get("pdf_url"))
@@ -1300,7 +1310,6 @@ def apply_search_filters(papers: list[dict[str, Any]], filters: dict[str, Any] |
     year_from, year_to = filters.get("year_from"), filters.get("year_to")
     access = filters.get("access", "Any access")
     work_type = filters.get("work_type", "All types")
-    min_citations, min_downloads = filters.get("min_citations"), filters.get("min_downloads")
     result = []
     for paper in papers:
         year = paper_year(paper)
@@ -1314,10 +1323,6 @@ def apply_search_filters(papers: list[dict[str, Any]], filters: dict[str, Any] |
             continue
         if access == "PDF available" and not bool(paper.get("pdf_url")):
             continue
-        if min_citations is not None and (paper.get("citation_count") is None or paper.get("citation_count") < min_citations):
-            continue
-        if min_downloads is not None and (paper.get("download_count") is None or paper.get("download_count") < min_downloads):
-            continue
         result.append(paper)
     return result
 
@@ -1325,10 +1330,10 @@ def apply_search_filters(papers: list[dict[str, Any]], filters: dict[str, Any] |
 def _sort_research_results(papers: list[dict[str, Any]], sort: str) -> list[dict[str, Any]]:
     if sort == "Newest first":
         return sorted(papers, key=lambda p: str(p.get("published") or "0000"), reverse=True)
-    if sort == "Most cited":
-        return sorted(papers, key=lambda p: (p.get("citation_count") is not None, int(p.get("citation_count") or 0), str(p.get("published") or "0000")), reverse=True)
     if sort == "Most downloaded":
-        return sorted(papers, key=lambda p: (p.get("download_count") is not None, int(p.get("download_count") or 0)), reverse=True)
+        return sorted(papers, key=lambda p: (p.get("download_count") is not None, int(p.get("download_count") or 0), str(p.get("published") or "0000")), reverse=True)
+    if sort == "Most viewed":
+        return sorted(papers, key=lambda p: (p.get("view_count") is not None, int(p.get("view_count") or 0), str(p.get("published") or "0000")), reverse=True)
     if sort == "Open access first":
         return sorted(papers, key=lambda p: (bool(p.get("is_open_access")), bool(p.get("pdf_url")), str(p.get("published") or "0000")), reverse=True)
     return papers
@@ -1535,8 +1540,6 @@ def search(body: SearchRequest):
                 "year_to": body.year_to,
                 "work_type": body.work_type,
                 "access": body.access,
-                "min_citations": body.min_citations,
-                "min_downloads": body.min_downloads,
             },
         )
     except Exception as exc:
@@ -1553,7 +1556,6 @@ def search(body: SearchRequest):
         "filters": {
             "year_from": body.year_from, "year_to": body.year_to,
             "work_type": body.work_type, "access": body.access,
-            "min_citations": body.min_citations, "min_downloads": body.min_downloads,
         },
         "status": f"Found {len(papers)} research paper(s).",
         "elapsed_ms": elapsed_ms,
@@ -1580,6 +1582,8 @@ def compare(body: CompareRequest):
                 "url": safe_external_url(p.url),
                 "sources": p.sources or ([p.source] if p.source else []),
                 "citation_count": p.citation_count,
+                "download_count": p.download_count,
+                "view_count": p.view_count,
             }
             for p in selected
         ],
@@ -1752,7 +1756,7 @@ def _export_content(format_name: str, papers: list[PaperInput]) -> tuple[str, st
     fmt = format_name.lower()
     if fmt == "csv":
         stream = io.StringIO(newline="")
-        writer = csv.DictWriter(stream, fieldnames=["title", "authors", "published", "updated", "categories", "abstract", "doi", "url", "sources", "pdf_url", "citation_count", "citation_count_source", "download_count", "download_count_source", "is_open_access"])
+        writer = csv.DictWriter(stream, fieldnames=["title", "authors", "published", "updated", "categories", "abstract", "doi", "url", "sources", "pdf_url", "citation_count", "citation_count_source", "download_count", "download_count_source", "view_count", "view_count_source", "is_open_access"])
         writer.writeheader()
         for paper in papers:
             writer.writerow({
@@ -1770,6 +1774,8 @@ def _export_content(format_name: str, papers: list[PaperInput]) -> tuple[str, st
                 "citation_count_source": paper.citation_count_source,
                 "download_count": paper.download_count,
                 "download_count_source": paper.download_count_source,
+                "view_count": paper.view_count,
+                "view_count_source": paper.view_count_source,
                 "is_open_access": paper.is_open_access,
             })
         return stream.getvalue(), "text/csv; charset=utf-8", "research-papers.csv"
@@ -1781,6 +1787,7 @@ def _export_content(format_name: str, papers: list[PaperInput]) -> tuple[str, st
             "source": p.source, "sources": p.sources, "citation_count": p.citation_count,
             "citation_count_source": p.citation_count_source,
             "download_count": p.download_count, "download_count_source": p.download_count_source,
+            "view_count": p.view_count, "view_count_source": p.view_count_source,
             "is_open_access": p.is_open_access,
         } for p in papers]
         return json.dumps(data, ensure_ascii=False, indent=2), "application/json; charset=utf-8", "research-papers.json"

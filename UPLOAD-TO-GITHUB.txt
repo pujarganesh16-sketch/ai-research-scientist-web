@@ -1,15 +1,15 @@
-AI RESEARCH SCIENTIST — EXPANDED DISCOVERY RELEASE
+UPLOAD INSTRUCTIONS — SIMPLE POPULARITY FILTERS
 
-Vercel Root Directory is already set to: ai-research-scientist-multisource
+1. Open the GitHub repository: pujarganesh16-sketch/ai-research-scientist-web
+2. Open the folder: ai-research-scientist-multisource
+3. Replace only these two files with the files from this package:
+   - app.py
+   - index.html
+4. Commit both files to the main branch.
+5. Vercel should automatically deploy the new commit.
 
-Upload replacements into that existing folder, not the repository root:
-1. ai-research-scientist-multisource/app.py
-2. ai-research-scientist-multisource/index.html
+Do not change requirements.txt, vercel.json, Vercel Root Directory, or environment variables.
 
-Replace the two existing files. Keep requirements.txt and vercel.json in that same folder unchanged. The tests folder can be updated from this package if desired, but is not required for the Vercel runtime.
+The public sort menu is intentionally simple: Most relevant, Newest first, Most downloaded, Most viewed. Numeric minimum-citation and minimum-download filters have been removed. Year, publication type, and access filters remain under Advanced filters.
 
-Commit to main and wait for Vercel to deploy.
-
-New in this release: 50-result maximum; citation and source-reported download sorting; year, type, access, citation, and download filters; OpenAIRE, DataCite, DBLP, PubMed, Zenodo and ERIC public API integrations (in addition to existing public providers); optional CORE integration with a free API key. Scopus/Web of Science remain licensed-credential gated. Google Scholar is external-link-only, never scraped.
-
-Never commit API keys or change database credentials. Preserve existing Vercel environment variables.
+Download and view counts are displayed and sorted only when an upstream source reports genuine values. In this release, Zenodo supplies these usage statistics. Missing values are never estimated.

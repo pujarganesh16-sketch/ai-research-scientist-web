@@ -210,20 +210,63 @@ class MultiSourceTests(unittest.TestCase):
         with self.assertRaises(Exception):
             research.SearchRequest(query="machine learning", limit=51)
 
-    def test_filters_and_popularity_sorts_use_reported_metrics(self):
+    def test_simple_popularity_sorts_use_only_reported_metrics(self):
         papers = [
-            research._canonical_paper(title="Cited paper", source="OpenAlex", published="2020-01-01", citation_count=100, is_open_access=True),
             research._canonical_paper(title="Downloaded paper", source="Zenodo", published="2023-01-01", download_count=450, is_open_access=True),
-            research._canonical_paper(title="Unknown access paper", source="Crossref", published="2024-01-01"),
+            research._canonical_paper(title="Viewed paper", source="Zenodo", published="2022-01-01", view_count=900),
+            research._canonical_paper(title="Unreported paper", source="Crossref", published="2024-01-01"),
+            research._canonical_paper(title="More downloaded paper", source="Zenodo", published="2021-01-01", download_count=800),
+            research._canonical_paper(title="More viewed paper", source="Zenodo", published="2020-01-01", view_count=1400),
         ]
-        most_cited = research._sort_research_results(papers, "Most cited")
-        self.assertEqual(most_cited[0]["title"], "Cited paper")
         most_downloaded = research._sort_research_results(papers, "Most downloaded")
-        self.assertEqual(most_downloaded[0]["title"], "Downloaded paper")
+        self.assertEqual(most_downloaded[0]["title"], "More downloaded paper")
+        self.assertEqual(most_downloaded[1]["title"], "Downloaded paper")
+        most_viewed = research._sort_research_results(papers, "Most viewed")
+        self.assertEqual(most_viewed[0]["title"], "More viewed paper")
+        self.assertEqual(most_viewed[1]["title"], "Viewed paper")
+        self.assertEqual(
+            {paper["title"] for paper in most_viewed[2:]},
+            {"Unreported paper", "Downloaded paper", "More downloaded paper"},
+        )
         filtered = research.apply_search_filters(papers, {"access": "Open access only"})
-        self.assertEqual({p["title"] for p in filtered}, {"Cited paper", "Downloaded paper"})
-        downloads_only = research.apply_search_filters(papers, {"min_downloads": 100})
-        self.assertEqual([p["title"] for p in downloads_only], ["Downloaded paper"])
+        self.assertEqual({p["title"] for p in filtered}, {"Downloaded paper"})
+
+    def test_frontend_popularity_controls_are_simple(self):
+        from pathlib import Path
+        html = (Path(research.BASE_DIR) / "index.html").read_text(encoding="utf-8")
+        self.assertIn('value="Most downloaded">Most downloaded', html)
+        self.assertIn('value="Most viewed">Most viewed', html)
+        self.assertNotIn("Most cited", html)
+        self.assertNotIn("minCitations", html)
+        self.assertNotIn("minDownloads", html)
+        self.assertIn("Views:", html)
+
+    def test_merge_preserves_reported_view_metrics(self):
+        base = research._canonical_paper(
+            title="A paper indexed in two collections", doi="10.2222/shared",
+            source="Crossref", url="https://doi.org/10.2222/shared",
+        )
+        usage = research._canonical_paper(
+            title="A paper indexed in two collections", doi="10.2222/shared",
+            source="Zenodo", url="https://zenodo.org/records/2222",
+            download_count=75, view_count=210,
+        )
+        merged = research.merge_papers([base, usage])
+        self.assertEqual(len(merged), 1)
+        self.assertEqual(merged[0]["download_count"], 75)
+        self.assertEqual(merged[0]["view_count"], 210)
+        self.assertEqual(merged[0]["view_count_source"], "Zenodo")
+
+    def test_json_export_keeps_download_and_view_counts(self):
+        import json
+        paper = research.PaperInput(
+            title="Usage metrics example", download_count=17, download_count_source="Zenodo",
+            view_count=45, view_count_source="Zenodo",
+        )
+        content, _, _ = research._export_content("json", [paper])
+        record = json.loads(content)[0]
+        self.assertEqual(record["download_count"], 17)
+        self.assertEqual(record["view_count"], 45)
 
     def test_default_sources_include_new_public_apis(self):
         with patch.object(research, "CORE_API_KEY", ""), patch.object(research, "SCOPUS_API_KEY", ""), patch.object(research, "WOS_API_KEY", ""):
@@ -253,6 +296,8 @@ class MultiSourceTests(unittest.TestCase):
             rows = research.search_zenodo("machine learning", "All fields", "Most relevant", 10)
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["download_count"], 456)
+        self.assertEqual(rows[0]["view_count"], 900)
+        self.assertEqual(rows[0]["view_count_source"], "Zenodo")
         self.assertEqual(rows[0]["source"], "Zenodo")
         self.assertTrue(rows[0]["is_open_access"])
 

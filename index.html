@@ -30,7 +30,7 @@
           <div class="filters">
             <div class="field"><label for="field">Search field</label><select id="field"><option>All fields</option><option>Title</option><option>Author</option><option>Abstract</option></select></div>
             <div class="field"><label for="limit">Maximum results</label><select id="limit"><option>10</option><option>20</option><option>30</option><option selected>50</option></select></div>
-            <div class="field"><label for="sort">Sort results</label><select id="sort"><option>Most relevant</option><option>Newest first</option><option value="Most cited">Most cited (citation signal)</option><option value="Most downloaded">Most downloaded (where reported)</option><option>Open access first</option></select></div>
+            <div class="field"><label for="sort">Sort results</label><select id="sort"><option>Most relevant</option><option>Newest first</option><option value="Most downloaded">Most downloaded</option><option value="Most viewed">Most viewed</option></select></div>
           </div>
           <details class="advanced-filters" style="margin-top:12px">
             <summary style="cursor:pointer;color:#cdbfff;font-size:11px;font-weight:750">Advanced filters</summary>
@@ -39,11 +39,9 @@
               <div class="field"><label for="yearTo">To year</label><input class="search-input" id="yearTo" type="number" min="1800" max="2100" placeholder="e.g. 2026" style="padding:10px;font-size:12px"></div>
               <div class="field"><label for="workType">Publication type</label><select id="workType"><option>All types</option><option>Journal article</option><option>Conference paper</option><option>Preprint</option><option>Review</option><option>Book</option><option>Dataset</option></select></div>
               <div class="field"><label for="access">Access</label><select id="access"><option>Any access</option><option>Open access only</option><option>PDF available</option></select></div>
-              <div class="field"><label for="minCitations">Minimum citations</label><input class="search-input" id="minCitations" type="number" min="0" placeholder="Any" style="padding:10px;font-size:12px"></div>
-              <div class="field"><label for="minDownloads">Minimum downloads (where reported)</label><input class="search-input" id="minDownloads" type="number" min="0" placeholder="Where reported" style="padding:10px;font-size:12px"></div>
             </div>
           </details>
-          <p class="side-note" style="margin:9px 2px 0">Citation counts are an indicator of scholarly attention, not research quality. Download counts are shown only when a repository reports them; figures from different platforms are not directly comparable.</p>
+          <p class="side-note" style="margin:9px 2px 0">Download and view counts appear only when a research repository reports them. Missing counts are never estimated.</p>
         </form>
               <div class="topic-row"><button class="chip" data-topic="generative AI">Generative AI</button><button class="chip" data-topic="climate change">Climate change</button><button class="chip" data-topic="artificial intelligence healthcare">AI in healthcare</button><button class="chip" data-topic="robotics">Robotics</button><button class="chip" data-topic="cybersecurity">Cybersecurity</button><button class="chip" data-topic="renewable energy">Renewable energy</button><button class="chip" data-topic="natural language processing">Natural language processing</button><button class="chip" data-topic="bioinformatics">Bioinformatics</button></div>
         <div id="searchStatus" class="notice" role="status">Your workspace is ready. Enter a topic to begin.</div>
@@ -113,7 +111,10 @@
       const accessNote = pdfUrl ? '<span class="access-note">Full-text PDF available</span>' : '<span class="access-note">Full-text access may depend on the publisher.</span>';
       const publicationLink = publicationUrl ? `<a href="${escapeHtml(publicationUrl)}" target="_blank" rel="noopener noreferrer">View publication ↗</a>` : "";
       const pdfLink = pdfUrl ? `<a class="pdf-link" href="${escapeHtml(pdfUrl)}" target="_blank" rel="noopener noreferrer">Read full text (PDF) ↗</a>` : "";
-      const metrics = [Number.isFinite(Number(paper.citation_count)) && paper.citation_count !== null ? `Citations: ${formatNumber(paper.citation_count)}` : "", Number.isFinite(Number(paper.download_count)) && paper.download_count !== null ? `Downloads: ${formatNumber(paper.download_count)} (reported)` : ""].filter(Boolean).map(v => `<span class="tag">${escapeHtml(v)}</span>`).join("");
+      const metrics = [
+        Number.isFinite(Number(paper.download_count)) && paper.download_count !== null ? `Downloads: ${formatNumber(paper.download_count)}` : "",
+        Number.isFinite(Number(paper.view_count)) && paper.view_count !== null ? `Views: ${formatNumber(paper.view_count)}` : ""
+      ].filter(Boolean).map(v => `<span class="tag">${escapeHtml(v)}</span>`).join("");
       const providerLabels = new Set(["openalex", "semantic scholar", "crossref", "arxiv", "europe pmc", "scopus", "web of science"]);
       const publisherName = String(paper.source_name || "").trim();
       const publisher = publisherName && !providerLabels.has(publisherName.toLowerCase()) ? `<span class="doi">${escapeHtml(publisherName)}</span>` : "";
@@ -149,9 +150,7 @@
           query, field: $("field").value, sort: $("sort").value, limit: Number($("limit").value),
           year_from: $("yearFrom").value ? Number($("yearFrom").value) : null,
           year_to: $("yearTo").value ? Number($("yearTo").value) : null,
-          work_type: $("workType").value, access: $("access").value,
-          min_citations: $("minCitations").value ? Number($("minCitations").value) : null,
-          min_downloads: $("minDownloads").value ? Number($("minDownloads").value) : null
+          work_type: $("workType").value, access: $("access").value
         })
       });
       state.papers = result.papers || [];

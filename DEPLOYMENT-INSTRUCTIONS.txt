@@ -1,22 +1,12 @@
-AI RESEARCH SCIENTIST — DEPLOYMENT UPDATE
+AI Research Scientist — Simple Popularity Filters
 
-Your Vercel Root Directory is already set to: ai-research-scientist-multisource
+Replace app.py and index.html inside the existing GitHub folder:
+ai-research-scientist-multisource
 
-1. Open GitHub repository: pujarganesh16-sketch/ai-research-scientist-web
-2. Open folder: ai-research-scientist-multisource
-3. Upload/replace app.py and index.html directly inside that folder.
-4. Do not replace requirements.txt or vercel.json.
-5. Commit the two replacements to main.
-6. Vercel should automatically deploy. Check that the new deployment is Ready.
+Do not change requirements.txt, vercel.json, Vercel Root Directory, or environment variables. Commit the two replacements to main and allow Vercel to deploy.
 
-Changes in this release:
-- Maximum result limit increased to 50 final deduplicated records (not guaranteed for every query).
-- Automatic public APIs now include OpenAIRE, DataCite, DBLP, PubMed, Zenodo and ERIC in addition to existing public providers. CORE remains optional with a free API key. Scopus/Web of Science remain licensed/credential-gated.
-- Added year, publication type, access, minimum citation, and minimum download filters.
-- Added Most cited and Most downloaded (where reported) sorting. Download metrics are currently source-reported for Zenodo and are not comparable across repositories.
-- Citation counts are reported by indexes and are not a measure of quality. Open-access state is not inferred merely from the existence of a PDF URL.
-- Providers remain hidden from the public UI; source provenance remains in records/exports.
+The sort menu is intentionally simple: Most relevant, Newest first, Most downloaded, Most viewed. Numeric minimum-citation and minimum-download fields have been removed. Year, publication type, and access filters remain under Advanced filters.
 
-Optional Vercel environment variables: CORE_API_KEY, NCBI_API_KEY, OPENAIRE_TOKEN. Existing database and AI environment variables should be preserved. Never commit API keys.
+Download and view counts are displayed and sorted only when the upstream source reports actual values. This release currently has Zenodo record-level views and downloads. Missing values are never estimated. When sorting by a metric, papers with reported counts appear first and records without counts remain after them.
 
-Keep Render running until the Vercel deployment and live tests pass.
+After deployment, test a 50-paper search and try both popularity sort options.

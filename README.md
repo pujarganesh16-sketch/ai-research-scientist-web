@@ -1,15 +1,15 @@
 # AI Research Scientist — Expanded Discovery Release
 
-This release expands the existing Vercel FastAPI research application with more public scholarly APIs, a 50-result maximum, and practical filters for publication date/type, access, citations, and reported downloads. The public interface remains provider-neutral: research visitors see one unified workspace, not provider selectors or infrastructure panels. Source provenance is retained in the result records and exports for academic traceability.
+This release expands the existing Vercel FastAPI research application with more public scholarly APIs, a 50-result maximum, and simple sorting by relevance, publication date, reported downloads, or reported views. The public interface remains provider-neutral: research visitors see one unified workspace, not provider selectors or infrastructure panels. Source provenance is retained in result records and exports for academic traceability.
 
 ## What is included
 
 - Up to **50 final, deduplicated results per search** (50 is a maximum, not a guarantee; results depend on query relevance, provider coverage, rate limits, and availability).
 - Automatic concurrent search across public scholarly APIs.
 - DOI-first deduplication, then normalized title and year.
-- Filters: year range, publication type, open access/PDF availability, minimum citations, and minimum reported downloads.
-- Sorting: relevance, newest first, most cited, most downloaded where reported, and open-access-first.
-- Citation and download metrics retain the source that reported the chosen value in exported data where available.
+- Simple sorting: Most relevant, Newest first, Most downloaded, and Most viewed.
+- Additional filters remain limited to year range, publication type, and access/PDF availability.
+- Real download and view counts are retained with their reporting source in result records and exports where available.
 - Research analytics, comparison, bookmarks/history (PostgreSQL), AI synthesis (optional), and CSV/BibTeX/RIS/JSON export remain available.
 
 ## Research sources
@@ -35,12 +35,13 @@ This release expands the existing Vercel FastAPI research application with more 
 - Web of Science — requires an authorized Clarivate API key and applicable subscription/API plan. Configure `WOS_API_KEY`.
 - Google Scholar — external query link only. Google does not offer a public bulk-search API, so this application does not scrape Google Scholar or include its results in federated search.
 
-## Search metrics: important interpretation
+## Popularity sorting: important interpretation
 
-- **Most cited** uses citation counts reported by the connected indexes. Counts can differ substantially by index, coverage, and update time. The merged record keeps the largest available count and records which source supplied that value. Citation counts are not a measure of scientific quality.
-- **Most downloaded** is only meaningful when a repository actually reports downloads. In this release, download counts are available from Zenodo records; many journal/index records have no download metric. The "Minimum downloads" filter therefore only returns records where a count is reported. These statistics are repository-specific and are not comparable across platforms.
-- **Open access** is marked only where the source explicitly reports an open-access status. A PDF URL alone does not automatically prove that a work is legally open access.
+- **Most downloaded** and **Most viewed** use only genuine usage statistics supplied by a research repository. In this release, Zenodo exposes record-level download and view counts.
+- Many journal and indexing services do not supply public download or view statistics. Those records remain in search results but cannot be ranked by an unavailable metric; they appear after records with reported counts.
+- Counts from different repositories are not necessarily measured in the same way and should not be treated as directly comparable. Missing values are never estimated or invented.
 - Dataset/software records can appear from DataCite and Zenodo. Use the publication-type filter to narrow to papers when appropriate.
+- Open access is marked only where a source explicitly reports an open-access status. A PDF URL alone does not automatically prove that a work is legally open access.
 
 ## Performance behaviour
 
@@ -85,4 +86,9 @@ pip install -r requirements.txt
 python -m unittest discover -s tests -v
 ```
 
-The test suite uses mocked provider responses. Passing tests verify parsing, deduplication, filters, ordering, the 50-result limit, and hidden provider controls; it does **not** prove that live API keys, entitlements, quotas, or real-time availability are active. Verify live provider behaviour after deployment.
+The test suite uses mocked provider responses. Passing tests verify parsing, deduplication, simple popularity sorting, the 50-result limit, exported usage metrics, and hidden provider controls; it does **not** prove that live API keys, entitlements, quotas, or real-time availability are active. Verify live provider behaviour after deployment.
+
+
+Simple popularity sorting
+--------------------------
+The public sort menu intentionally contains only Most relevant, Newest first, Most downloaded, and Most viewed. Numeric minimum-citation and minimum-download controls have been removed. Download/view counts appear only when an upstream research repository supplies genuine values; in this release, Zenodo is the source of record-level usage statistics. Missing values are never estimated.
