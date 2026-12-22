@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1020">
+  <meta name="description" content="AI Research Scientist — discover scholarly literature, examine papers, compare studies, and organize research.">
+  <title>AI Research Scientist — Research Workspace</title>
+  <style>
+    :root{--bg:#0b1020;--panel:#111a2e;--panel2:#15213a;--line:rgba(189,203,240,.13);--text:#f4f6ff;--muted:#9aa8c5;--purple:#9b82ff;--pink:#ec82c5;--cyan:#70d8e8;--green:#7fe0b6;--red:#ff9eaa;--radius:20px;--shadow:0 20px 60px rgba(0,0,0,.23)}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 8% -8%,rgba(126,91,230,.17),transparent 35%),radial-gradient(ellipse at 100% 5%,rgba(56,178,194,.10),transparent 32%),var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.55}button,input,select{font:inherit}a{color:inherit;text-decoration:none}.shell{width:min(1400px,calc(100% - 36px));margin:auto}.topbar{position:sticky;top:0;z-index:30;background:rgba(10,15,30,.88);backdrop-filter:blur(18px);border-bottom:1px solid var(--line)}.nav{height:72px;display:flex;align-items:center;justify-content:space-between;gap:18px}.brand{display:flex;align-items:center;gap:11px;font-weight:850;letter-spacing:-.035em}.brandmark{width:39px;height:39px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(135deg,#735de8,#d86ebd);box-shadow:0 8px 24px rgba(145,100,227,.28)}.brandmark svg{width:22px}.navlinks{display:flex;gap:25px;color:var(--muted);font-size:13px}.navlinks a:hover{color:white}.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:rgba(255,255,255,.035);color:#eef1ff;font-size:12px;font-weight:750;cursor:pointer;transition:.18s ease}.btn:hover{transform:translateY(-1px);border-color:rgba(183,160,255,.5)}.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}.btn-primary{border:0;background:linear-gradient(105deg,#7459e7,#aa68df 58%,#df70b4);box-shadow:0 9px 24px rgba(132,91,221,.22);color:white}.btn-soft{background:rgba(155,130,255,.10);border-color:rgba(155,130,255,.24);color:#d5caff}.btn-small{padding:7px 10px;font-size:11px}.hero{padding:46px 0 25px;display:grid;grid-template-columns:1fr auto;gap:20px;align-items:end}.eyebrow,.kicker{color:#c6b8ff;font-size:10px;font-weight:850;letter-spacing:.14em;text-transform:uppercase}.hero h1{font-size:clamp(32px,4.4vw,52px);letter-spacing:-.06em;line-height:1.07;margin:9px 0}.gradient{background:linear-gradient(100deg,#b6a6ff,#eb8ec9 60%,#84dce8);-webkit-background-clip:text;background-clip:text;color:transparent}.hero p{color:var(--muted);font-size:14px;max-width:760px;margin:0}.hero-actions{display:flex;gap:9px;flex-wrap:wrap}.main-grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;align-items:start;padding-bottom:38px}.main-col,.side-col{display:grid;gap:16px}.panel{background:linear-gradient(160deg,rgba(21,31,54,.97),rgba(15,23,42,.97));border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}.panel-pad{padding:19px}.panel-head{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:14px}.panel-title{font-size:15px;font-weight:800;letter-spacing:-.025em}.panel-sub{font-size:11px;color:var(--muted);margin-top:3px}.search-form{display:grid;grid-template-columns:1fr auto;gap:10px}.search-input{width:100%;border:1px solid rgba(167,151,227,.26);background:#0d1528;color:white;border-radius:13px;padding:14px 15px;outline:none;font-size:13px}.search-input:focus,select:focus{border-color:#a58bff;box-shadow:0 0 0 3px rgba(155,130,255,.12)}.filters{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:10px}.field label{display:block;color:var(--muted);font-size:10px;font-weight:700;margin:0 0 5px 2px}.field select{width:100%;padding:10px;border:1px solid var(--line);border-radius:11px;background:#0d1528;color:#e9edff;font-size:12px;outline:none}.topic-row{display:flex;gap:7px;flex-wrap:wrap;margin-top:13px}.chip{border:1px solid var(--line);background:rgba(255,255,255,.025);color:#bbc5df;border-radius:99px;padding:6px 10px;font-size:10px;cursor:pointer}.chip:hover{border-color:rgba(172,148,255,.5);color:white}.notice{border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.025);padding:10px 12px;color:var(--muted);font-size:11px;margin-top:13px}.notice.error{border-color:rgba(255,158,170,.28);color:#ffc1c8;background:rgba(255,100,120,.06)}.notice.good{border-color:rgba(127,224,182,.24);color:#b6f3d7;background:rgba(127,224,182,.055)}.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.kpi{border:1px solid var(--line);border-radius:15px;background:rgba(255,255,255,.025);padding:13px}.kpi .label{color:var(--muted);font-size:10px}.kpi .value{font-size:22px;font-weight:850;letter-spacing:-.04em;margin-top:3px}.kpi .hint{font-size:9px;color:#7887a8}.result-head{display:flex;align-items:end;justify-content:space-between;gap:10px;margin-bottom:12px}.result-count{font-size:11px;color:var(--muted)}.results{display:grid;gap:10px}.paper{border:1px solid var(--line);border-radius:16px;background:rgba(255,255,255,.025);padding:15px}.paper-top{display:flex;justify-content:space-between;gap:10px;align-items:center;color:#a99bdf;font-size:9px;font-weight:800;letter-spacing:.09em;text-transform:uppercase}.paper h3{font-size:15px;line-height:1.5;margin:9px 0 6px;letter-spacing:-.02em}.paper-title-link{color:#f3efff;text-decoration:none;border-bottom:1px solid rgba(183,165,255,.35);text-decoration-thickness:1px;text-underline-offset:4px}.paper-title-link:hover{color:#d9ccff;border-color:#c5b5ff}.paper-links{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}.paper-links a{display:inline-flex;align-items:center;border:1px solid rgba(155,130,255,.25);border-radius:9px;padding:7px 10px;color:#d2c5ff;font-size:10px;font-weight:800;background:rgba(155,130,255,.07)}.paper-links a.pdf-link{border-color:rgba(127,224,182,.30);color:#a9f1d0;background:rgba(127,224,182,.07)}.paper-links a:hover{border-color:rgba(183,160,255,.65);transform:translateY(-1px)}.access-note{color:#8f9db9;font-size:9px}.authors{color:var(--muted);font-size:11px;margin:0 0 9px}.tags{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 11px}.tag{font-size:9px;color:#c6bcf6;background:rgba(155,130,255,.10);border:1px solid rgba(155,130,255,.17);padding:4px 7px;border-radius:99px}.paper details{border-top:1px solid var(--line);padding-top:9px;margin-top:8px}.paper summary{font-size:10px;color:#cdbfff;cursor:pointer;font-weight:750}.abstract{color:#b7c1d9;font-size:11px;line-height:1.8;margin:9px 0 0;white-space:pre-wrap}.paper-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}.doi{color:#7f8eac;font-size:9px}.paper-select{display:flex;gap:7px;align-items:center;color:#b8c3dc;font-size:10px}.paper-select input{accent-color:#9b82ff}.empty{padding:30px 15px;border:1px dashed rgba(175,160,223,.26);border-radius:15px;text-align:center;color:var(--muted);font-size:12px;background:rgba(255,255,255,.018)}.empty strong{display:block;color:#e5e9fb;margin-bottom:5px;font-size:13px}.action-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.action-grid .btn{width:100%}.tabs{display:flex;gap:7px;flex-wrap:wrap}.tab{border:1px solid var(--line);border-radius:99px;padding:7px 11px;background:transparent;color:var(--muted);font-size:10px;cursor:pointer}.tab.active{background:rgba(155,130,255,.13);border-color:rgba(155,130,255,.35);color:#e5ddff}.tab-content{display:none}.tab-content.active{display:block}.list{display:grid;gap:8px}.list-item{border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.025);padding:10px 11px}.list-item strong{display:block;font-size:11px;line-height:1.5}.list-item span{color:var(--muted);font-size:10px}.metric-list{display:grid;gap:9px}.metric-row{display:grid;grid-template-columns:1fr auto;gap:8px;font-size:10px;color:#c8d0e5}.bar{height:5px;border-radius:99px;background:#26324e;overflow:hidden;grid-column:1/-1}.bar i{display:block;height:100%;background:linear-gradient(90deg,#8568ee,#e47dbd);border-radius:99px}.output{white-space:pre-wrap;line-height:1.8;color:#c5cde2;font-size:11px;background:rgba(5,10,22,.34);border:1px solid var(--line);border-radius:13px;padding:13px;min-height:60px}.side-title{font-size:12px;font-weight:800;margin-bottom:9px}.side-note{font-size:10px;color:var(--muted);line-height:1.8}.footer{border-top:1px solid var(--line);padding:22px 0 28px;color:#7583a0;font-size:10px}.footer-inner{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}.loading{display:inline-flex;align-items:center;gap:8px}.spinner{width:13px;height:13px;border:2px solid rgba(255,255,255,.22);border-top-color:white;border-radius:50%;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+    @media(max-width:960px){.main-grid{grid-template-columns:1fr}.side-col{grid-template-columns:1fr 1fr}.hero{grid-template-columns:1fr}.hero-actions{justify-content:flex-start}}
+    @media(max-width:640px){.shell{width:min(100% - 24px,1400px)}.nav{height:62px}.navlinks{gap:14px;font-size:11px}.hero{padding:30px 0 18px}.hero h1{font-size:35px}.panel-pad{padding:14px}.search-form{grid-template-columns:1fr}.filters{grid-template-columns:1fr 1fr}.filters .field:last-child{grid-column:1/-1}.kpis{grid-template-columns:repeat(2,1fr)}.side-col{grid-template-columns:1fr}.action-grid{grid-template-columns:repeat(2,1fr)}.paper{padding:13px}.paper-foot{align-items:flex-start}}
+    @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;scroll-behavior:auto!important;transition:none!important}}
+  </style>
+</head>
+<body>
+<header class="topbar"><div class="shell nav">
+  <a class="brand" href="/" aria-label="AI Research Scientist home"><span class="brandmark"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1" stroke="white" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="12" r="4.2" stroke="white" stroke-width="1.6"/><circle cx="12" cy="12" r="1.2" fill="white"/></svg></span><span>AI Research Scientist</span></a>
+  <nav class="navlinks" aria-label="Main navigation"><a href="#workspace">Workspace</a><a href="#library">Library</a><a href="#integrity">Research standards</a></nav>
+</div></header>
+<main class="shell">
+  <section class="hero"><div><div class="eyebrow">A thoughtful space for discovery and evidence</div><h1>Research with <span class="gradient">clarity and evidence.</span></h1><p>Discover scholarly literature, inspect research papers, compare studies, explore patterns, and organize your findings in one focused workspace.</p></div><div class="hero-actions"><button class="btn btn-primary" id="focusSearch">Start researching ↓</button></div></section>
+  <section class="main-grid" id="workspace">
+    <div class="main-col">
+      <section class="panel"><div class="panel-pad">
+        <div class="panel-head"><div><div class="panel-title">Discover scholarly papers</div><div class="panel-sub">Search by topic, title, author, or abstract content.</div></div></div>
+        <form id="searchForm">
+          <div class="search-form"><input class="search-input" id="query" name="query" maxlength="180" placeholder="e.g. trustworthy machine learning for medical imaging" required aria-label="Research topic"><button class="btn btn-primary" id="searchBtn" type="submit">⌕ Explore papers</button></div>
+          <div class="filters">
+            <div class="field"><label for="field">Search field</label><select id="field"><option>All fields</option><option>Title</option><option>Author</option><option>Abstract</option></select></div>
+            <div class="field"><label for="limit">Maximum results</label><select id="limit"><option>5</option><option selected>10</option><option>20</option><option>30</option></select></div>
+            <div class="field"><label for="sort">Order</label><select id="sort"><option>Most relevant</option><option>Newest first</option></select></div>
+          </div>
+        </form>
+        <div class="topic-row"><button class="chip" data-topic="generative AI">Generative AI</button><button class="chip" data-topic="climate change">Climate change</button><button class="chip" data-topic="artificial intelligence healthcare">AI in healthcare</button><button class="chip" data-topic="robotics">Robotics</button><button class="chip" data-topic="cybersecurity">Cybersecurity</button><button class="chip" data-topic="renewable energy">Renewable energy</button><button class="chip" data-topic="natural language processing">Natural language processing</button><button class="chip" data-topic="bioinformatics">Bioinformatics</button></div>
+        <div id="searchStatus" class="notice" role="status">Your workspace is ready. Enter a topic to begin.</div>
+      </div></section>
+      <section class="kpis" aria-label="Research metrics">
+        <div class="kpi"><div class="label">Papers found</div><div class="value" id="kpiPapers">—</div><div class="hint">Current result set</div></div>
+        <div class="kpi"><div class="label">Distinct authors</div><div class="value" id="kpiAuthors">—</div><div class="hint">Across returned papers</div></div>
+        <div class="kpi"><div class="label">Publication span</div><div class="value" id="kpiYears" style="font-size:16px">—</div><div class="hint">Available publication years</div></div>
+        <div class="kpi"><div class="label">Topic diversity</div><div class="value" id="kpiEntropy">—</div><div class="hint">Category diversity · bits</div></div>
+      </section>
+      <section class="panel"><div class="panel-pad">
+        <div class="result-head"><div><div class="panel-title">Research results</div><div class="result-count" id="resultCount">No search performed yet</div></div><div class="tabs"><button class="tab active" data-tab="papersTab">Papers</button><button class="tab" data-tab="analyticsTab">Analytics</button></div></div>
+        <div class="tab-content active" id="papersTab"><div id="results" class="results"><div class="empty"><strong>Your research workspace is ready</strong>Search a topic to display papers, abstracts, authors, and publication links.</div></div></div>
+        <div class="tab-content" id="analyticsTab"><div id="analyticsContent" class="empty">Run a search to explore descriptive metrics for your result set.</div></div>
+      </div></section>
+      <section class="panel"><div class="panel-pad">
+        <div class="panel-head"><div><div class="panel-title">Research actions</div><div class="panel-sub">Select papers above to compare, save, summarize, or export your results.</div></div></div>
+        <div class="action-grid"><button class="btn btn-soft" id="compareBtn" disabled>⇄ Compare selected</button><button class="btn" id="saveBtn" disabled>＋ Save to library</button><button class="btn" id="summaryBtn" disabled>✧ Research synthesis</button><button class="btn" data-export="csv" disabled>Download CSV</button><button class="btn" data-export="bibtex" disabled>Download BibTeX</button><button class="btn" data-export="ris" disabled>Download RIS</button><button class="btn" data-export="json" disabled>Download JSON</button></div>
+        <div id="actionStatus" class="notice">Select one or more papers to begin.</div>
+        <div id="comparisonWrap" style="display:none;margin-top:12px"><div class="side-title">Paper comparison</div><div id="comparison" class="output"></div></div>
+        <div id="summaryWrap" style="display:none;margin-top:12px"><div class="side-title">Research synthesis</div><div id="summary" class="output"></div></div>
+      </div></section>
+    </div>
+    <aside class="side-col">
+      <section class="panel" id="library"><div class="panel-pad"><div class="panel-head"><div><div class="side-title" style="margin:0">Your research library</div><div class="panel-sub">Papers you choose to keep for later.</div></div><button class="btn btn-small" id="loadLibrary">Refresh</button></div><div id="libraryList" class="list"><div class="empty">Papers you save will appear here.</div></div></div></section>
+      <section class="panel"><div class="panel-pad"><div class="panel-head"><div><div class="side-title" style="margin:0">Recent searches</div><div class="panel-sub">Return to topics you've explored.</div></div><button class="btn btn-small" id="loadHistory">Refresh</button></div><div id="historyList" class="list"><div class="empty">Your recent research topics will appear here.</div></div></div></section>
+      <section class="panel" id="integrity"><div class="panel-pad"><div class="side-title">Research standards</div><p class="side-note">Research records and abstracts may be incomplete. Descriptive analytics are not measures of scientific quality. AI-generated synthesis should be checked against the original publications. Verify important methods, results, and conclusions before relying on them.</p><p class="side-note">This workspace supports early-stage literature exploration; it does not replace peer review, expert judgement, or independent verification.</p></div></section>
+    </aside>
+  </section>
+</main>
+<footer class="footer"><div class="shell footer-inner"><div><strong>AI Research Scientist</strong> · Created by Pujari Ganesh</div><div>Discover · Examine · Compare · Organize</div></div></footer>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const state = { papers: [], selected: new Set(), query: "" };
+  const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[ch]));
+  const safeLink = (value) => {
+    try { const url = new URL(String(value || "")); return url.protocol === "https:" ? url.href : ""; } catch { return ""; }
+  };
+  const formatNumber = (value) => Number(value || 0).toLocaleString();
+  async function api(path, options = {}) {
+    const response = await fetch(path, { headers: { "Content-Type": "application/json", ...(options.headers || {}) }, ...options });
+    const type = response.headers.get("content-type") || "";
+    const data = type.includes("application/json") ? await response.json() : await response.text();
+    if (!response.ok) throw new Error(typeof data === "object" ? (data.detail || `Request failed (${response.status})`) : `Request failed (${response.status})`);
+    return data;
+  }
+  function setNotice(id, message, kind = "") { const element = $(id); element.className = "notice" + (kind ? ` ${kind}` : ""); element.textContent = message; }
+  function selectedPapers() { return [...state.selected].map((index) => state.papers[index]).filter(Boolean); }
+  function updateActionButtons() {
+    const count = selectedPapers().length;
+    ["compareBtn", "saveBtn", "summaryBtn"].forEach((id) => { $(id).disabled = count === 0 || (id === "compareBtn" && count < 2); });
+    document.querySelectorAll("[data-export]").forEach((button) => { button.disabled = state.papers.length === 0; });
+    $("actionStatus").textContent = count ? `${count} paper(s) selected.` : (state.papers.length ? "Select papers using the checkboxes on the result cards." : "Select one or more papers to begin.");
+  }
+  function renderPapers() {
+    if (!state.papers.length) { $("results").innerHTML = '<div class="empty"><strong>No papers to display</strong>Try a broader search term or a different search field.</div>'; return; }
+    $("results").innerHTML = state.papers.map((paper, index) => {
+      const year = paper.published || "Date unavailable";
+      const tags = (paper.categories || []).slice(0, 5).map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`).join("");
+      const abstract = paper.abstract ? escapeHtml(paper.abstract) : "An abstract is not available for this record.";
+      const publicationUrl = safeLink(paper.landing_url || paper.url || paper.doi_url || "");
+      const pdfUrl = safeLink(paper.pdf_url || "");
+      const title = escapeHtml(paper.title);
+      const titleMarkup = publicationUrl ? `<a class="paper-title-link" href="${escapeHtml(publicationUrl)}" target="_blank" rel="noopener noreferrer" title="Open the publication page">${title} ↗</a>` : title;
+      const authors = escapeHtml((paper.authors || []).slice(0, 8).join(", ") || "Author details unavailable");
+      const accessNote = pdfUrl ? '<span class="access-note">Full-text PDF available</span>' : '<span class="access-note">A full-text PDF may not be available for this paper.</span>';
+      const publicationLink = publicationUrl ? `<a href="${escapeHtml(publicationUrl)}" target="_blank" rel="noopener noreferrer">View publication ↗</a>` : "";
+      const pdfLink = pdfUrl ? `<a class="pdf-link" href="${escapeHtml(pdfUrl)}" target="_blank" rel="noopener noreferrer">Read full text (PDF) ↗</a>` : "";
+      const publisher = paper.source_name ? `<span class="doi">${escapeHtml(paper.source_name)}</span>` : "";
+      return `<article class="paper"><div class="paper-top"><span>${escapeHtml(paper.work_type || "Scholarly work")}</span><span>${escapeHtml(year)}</span></div><h3>${titleMarkup}</h3><p class="authors">${authors}</p><div class="tags">${tags}</div><details><summary>Explore abstract</summary><p class="abstract">${abstract}</p></details><div class="paper-links">${pdfLink}${publicationLink}${accessNote}</div><div class="paper-foot"><label class="paper-select"><input type="checkbox" data-select="${index}" ${state.selected.has(index) ? "checked" : ""}> Select for research actions</label><span class="doi">${paper.doi ? `DOI: ${escapeHtml(paper.doi)}` : ""} ${publisher}</span></div></article>`;
+    }).join("");
+    document.querySelectorAll("[data-select]").forEach((checkbox) => checkbox.addEventListener("change", () => { const index = Number(checkbox.dataset.select); if (checkbox.checked) state.selected.add(index); else state.selected.delete(index); updateActionButtons(); }));
+  }
+  function renderAnalytics(data) {
+    $("kpiPapers").textContent = formatNumber(data.papers_in_result_set);
+    $("kpiAuthors").textContent = formatNumber(data.distinct_authors);
+    $("kpiYears").textContent = data.year_range || "—";
+    $("kpiEntropy").textContent = Number(data.category_entropy_bits || 0).toFixed(2);
+    const topics = data.frequent_topics || [];
+    const max = Math.max(1, ...topics.map((row) => Number(row.count || 0)));
+    const topicHtml = topics.length ? topics.map((row) => `<div class="metric-row"><span>${escapeHtml(row.topic)}</span><strong>${formatNumber(row.count)}</strong><div class="bar"><i style="width:${Math.max(2, Number(row.count) / max * 100)}%"></i></div></div>`).join("") : '<div class="side-note">No topic categories were supplied for these records.</div>';
+    const terms = (data.frequent_terms || []).map((row) => `<span class="tag">${escapeHtml(row.term)} · ${formatNumber(row.count)}</span>`).join(" ");
+    $("analyticsContent").innerHTML = `<div class="kpis" style="grid-template-columns:repeat(2,1fr);margin-bottom:14px"><div class="kpi"><div class="label">Result set</div><div class="value">${formatNumber(data.papers_in_result_set)}</div></div><div class="kpi"><div class="label">Unique authors</div><div class="value">${formatNumber(data.distinct_authors)}</div></div></div><div class="side-title">Frequent research topics</div><div class="metric-list">${topicHtml}</div><div class="side-title" style="margin-top:18px">Frequent terms</div><div class="tags">${terms || "Not available"}</div><div class="notice">${escapeHtml(data.interpretation || "Descriptive metrics only.")}</div>`;
+  }
+  async function runSearch(queryOverride) {
+    const query = String(queryOverride ?? $("query").value).trim();
+    if (!query) { setNotice("searchStatus", "Please enter a research topic.", "error"); $("query").focus(); return; }
+    $("query").value = query; $("searchBtn").disabled = true; $("searchBtn").innerHTML = '<span class="loading"><i class="spinner"></i> Searching</span>';
+    setNotice("searchStatus", "Searching scholarly literature…");
+    try {
+      const result = await api("/api/search", { method: "POST", body: JSON.stringify({ query, field: $("field").value, sort: $("sort").value, limit: Number($("limit").value) }) });
+      state.papers = result.papers || []; state.selected.clear(); state.query = query;
+      $("resultCount").textContent = `${formatNumber(state.papers.length)} paper(s) found · ${formatNumber(result.elapsed_ms)} ms`;
+      setNotice("searchStatus", state.papers.length ? `Found ${state.papers.length} papers for “${query}”.` : "No papers found. Try a broader search term.", state.papers.length ? "good" : "");
+      renderPapers(); renderAnalytics(result.analytics || {}); updateActionButtons(); loadHistory();
+    } catch (error) { const message = String(error.message || ""); setNotice("searchStatus", /openalex|database_url|vercel|api key|provider/i.test(message) ? "We couldn't complete that search just now. Please try again shortly." : message, "error"); }
+    finally { $("searchBtn").disabled = false; $("searchBtn").textContent = "⌕ Explore papers"; }
+  }
+  function renderList(id, rows, type) {
+    const el = $(id);
+    if (!rows || !rows.length) { el.innerHTML = `<div class="empty">${type === "library" ? "Papers you save will appear here." : "Your recent research topics will appear here."}</div>`; return; }
+    if (type === "library") {
+      el.innerHTML = rows.map((row) => { const url = safeLink(row.url); return `<div class="list-item"><strong>${escapeHtml(row.title)}</strong><span>${escapeHtml(row.published || "Date unavailable")} · ${escapeHtml(row.authors || "Authors unavailable")}</span>${url ? `<div style="margin-top:6px"><a style="font-size:10px;color:#b7a5ff" href="${escapeHtml(url)}" target="_blank" rel="noopener">Open publication ↗</a></div>` : ""}</div>`; }).join("");
+    } else {
+      el.innerHTML = rows.map((row) => `<div class="list-item"><strong>${escapeHtml(row.query)}</strong><span>${formatNumber(row.result_count)} results · ${escapeHtml(row.searched_at || "")}</span></div>`).join("");
+    }
+  }
+  async function loadLibrary() { $("libraryList").innerHTML = '<div class="empty">Loading your saved papers…</div>'; try { const data = await api("/api/bookmarks"); renderList("libraryList", data.papers, "library"); } catch { $("libraryList").innerHTML = '<div class="empty">Your saved papers will appear here when available.</div>'; } }
+  async function loadHistory() { $("historyList").innerHTML = '<div class="empty">Loading your recent searches…</div>'; try { const data = await api("/api/history"); renderList("historyList", data.searches, "history"); } catch { $("historyList").innerHTML = '<div class="empty">Your recent research topics will appear here.</div>'; } }
+  async function compareSelected() {
+    const papers = selectedPapers().slice(0, 4); if (papers.length < 2) return; setNotice("actionStatus", "Comparing selected papers…");
+    try { const data = await api("/api/compare", { method: "POST", body: JSON.stringify({ papers }) }); $("comparison").innerHTML = `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:10px"><thead><tr>${["Title","Publication","Authors","Topics"].map((h) => `<th style="text-align:left;padding:8px;border-bottom:1px solid var(--line);color:#b7a5ff">${h}</th>`).join("")}</tr></thead><tbody>${data.papers.map((p) => `<tr>${[p.title,p.published,p.authors,(p.categories||[]).join(", ")].map((v) => `<td style="padding:8px;border-bottom:1px solid var(--line);vertical-align:top">${escapeHtml(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`; $("comparisonWrap").style.display = "block"; setNotice("actionStatus", `Compared ${data.papers.length} papers.`, "good"); }
+    catch (error) { setNotice("actionStatus", /openalex|database_url|vercel|provider/i.test(error.message) ? "Comparison couldn't be completed. Please try again." : error.message, "error"); }
+  }
+  async function saveSelected() {
+    const papers = selectedPapers(); if (!papers.length) return; setNotice("actionStatus", "Saving selected papers…");
+    try { const data = await api("/api/bookmarks/add", { method: "POST", body: JSON.stringify({ papers }) }); setNotice("actionStatus", data.message || "Your selected papers have been saved.", "good"); loadLibrary(); }
+    catch (error) { setNotice("actionStatus", /database_url|postgresql|vercel/i.test(error.message) ? "Your library is temporarily unavailable. Please try again later." : error.message, "error"); }
+  }
+  async function synthesize() {
+    const papers = selectedPapers().slice(0, 8); if (!papers.length) return; $("summaryWrap").style.display = "block"; $("summary").textContent = "Preparing a careful research synthesis…"; setNotice("actionStatus", "Preparing your research synthesis…");
+    try { const data = await api("/api/ai-synthesis", { method: "POST", body: JSON.stringify({ query: state.query, papers }) }); $("summary").textContent = data.text || "No synthesis text was returned."; setNotice("actionStatus", "Research synthesis completed.", "good"); }
+    catch (error) { $("summary").textContent = /disabled|api key|provider|openai|vercel/i.test(error.message) ? "Research synthesis is not available right now. Your search results are still available." : error.message; setNotice("actionStatus", "Research synthesis is not available right now.", "error"); }
+  }
+  async function exportPapers(format) {
+    if (!state.papers.length) return;
+    try { const response = await fetch(`/api/export/${format}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ papers: state.papers }) }); if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.detail || `Export failed (${response.status})`); } const blob = await response.blob(); const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = ({csv:"research-papers.csv",bibtex:"research-references.bib",ris:"research-references.ris",json:"research-papers.json"})[format] || `research.${format}`; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url); setNotice("actionStatus", `${format.toUpperCase()} file downloaded.`, "good"); }
+    catch (error) { setNotice("actionStatus", "Your export could not be prepared. Please try again.", "error"); }
+  }
+  $("searchForm").addEventListener("submit", (event) => { event.preventDefault(); runSearch(); });
+  $("focusSearch").addEventListener("click", () => { $("query").focus(); window.scrollTo({ top: 0, behavior: "smooth" }); });
+  document.querySelectorAll("[data-topic]").forEach((button) => button.addEventListener("click", () => { $("query").value = button.dataset.topic; runSearch(button.dataset.topic); }));
+  document.querySelectorAll("[data-tab]").forEach((button) => button.addEventListener("click", () => { document.querySelectorAll("[data-tab]").forEach((tab) => tab.classList.toggle("active", tab === button)); document.querySelectorAll(".tab-content").forEach((content) => content.classList.toggle("active", content.id === button.dataset.tab)); }));
+  $("compareBtn").addEventListener("click", compareSelected); $("saveBtn").addEventListener("click", saveSelected); $("summaryBtn").addEventListener("click", synthesize);
+  document.querySelectorAll("[data-export]").forEach((button) => button.addEventListener("click", () => exportPapers(button.dataset.export)));
+  $("loadLibrary").addEventListener("click", loadLibrary); $("loadHistory").addEventListener("click", loadHistory);
+  updateActionButtons(); loadLibrary(); loadHistory();
+})();
+</script>
+</body>
+</html>
