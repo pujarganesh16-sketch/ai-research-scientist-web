@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F7F8FC">
+  <meta name="description" content="AI Research Scientist — discover scholarly work, examine evidence, compare findings and organize research.">
+  <meta name="color-scheme" content="light">
+  <title>AI Research Scientist — Research & Discovery</title>
+  <style>
+    :root{
+      --canvas:#F7F8FC;--surface:#FFFFFF;--surface-soft:#FBFCFF;--surface-muted:#F1F3F9;
+      --line:#E2E6F0;--line-strong:#CCD3E2;--ink:#111A33;--body:#3F4A63;--muted:#68738A;
+      --indigo:#4338CA;--indigo-deep:#312E81;--indigo-soft:#EEF2FF;--indigo-line:#D9DEFF;
+      --teal:#0F766E;--teal-soft:#E8F6F3;--gold:#A16207;--gold-soft:#FFF7E6;
+      --shadow:0 1px 2px rgba(24,34,64,.035),0 10px 30px rgba(29,42,78,.045);
+      --shadow-hover:0 14px 36px rgba(29,42,78,.09);--r:16px;--r-sm:11px;
+    }
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth;scroll-padding-top:96px}
+    body{margin:0;background:var(--canvas);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+    button,input,select,textarea{font:inherit}a{color:inherit;text-decoration:none}button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+    :focus-visible{outline:3px solid rgba(67,56,202,.25);outline-offset:3px}
+    .shell{width:min(1280px,calc(100% - 56px));margin-inline:auto}
+    .topbar{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.92);backdrop-filter:blur(18px);border-bottom:1px solid rgba(222,227,239,.9)}
+    .nav{min-height:76px;display:flex;align-items:center;justify-content:space-between;gap:24px}
+    .brand{display:flex;align-items:center;gap:12px;white-space:nowrap;min-width:0}
+    .brandmark{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(145deg,#5148D8,#312E81);box-shadow:0 7px 18px rgba(67,56,202,.2);flex:0 0 auto}
+    .brandmark svg{width:27px;height:27px}
+    .brand-copy{display:grid;line-height:1.12}.brand-copy strong{font-size:14px;letter-spacing:-.035em;font-weight:790;color:var(--ink)}.brand-copy small{margin-top:5px;font-size:8px;letter-spacing:.17em;color:#78839B;font-weight:800}
+    .navlinks{display:flex;align-items:center;gap:5px;color:#657089;font-size:11px;font-weight:690}
+    .navlinks a{padding:9px 12px;border-radius:9px;transition:background .16s,color .16s}.navlinks a:hover,.navlinks a.active{background:var(--indigo-soft);color:var(--indigo-deep)}
+    .nav-actions{display:flex;align-items:center;gap:9px}.nav-search{width:39px;height:39px;padding:0;border-radius:11px}
+    main{padding-bottom:68px}
+    .hero{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(390px,.95fr);gap:36px;align-items:center;padding:52px 0 34px;min-height:360px}
+    .hero:before{content:"";position:absolute;z-index:-1;left:-5vw;right:-5vw;top:0;bottom:0;background:radial-gradient(ellipse at 78% 35%,rgba(99,102,241,.09),transparent 35%),linear-gradient(120deg,rgba(255,255,255,.4),rgba(248,249,255,.1));border-bottom:1px solid rgba(225,229,240,.75)}
+    .hero-copy{max-width:650px;padding:2px 0 10px}
+    .eyebrow,.kicker{display:inline-flex;align-items:center;gap:9px;color:var(--indigo);font-size:9px;font-weight:850;letter-spacing:.18em;text-transform:uppercase}
+    .eyebrow:before{content:"";width:24px;height:1px;background:var(--indigo)}
+    .hero h1{margin:13px 0 14px;max-width:650px;font-family:Georgia,"Times New Roman",serif;font-size:clamp(40px,5vw,62px);line-height:1.035;letter-spacing:-.045em;font-weight:500;color:#121A36}
+    .hero h1 em{font-style:normal;color:var(--indigo);position:relative;white-space:nowrap}
+    .hero h1 em:after{content:"";position:absolute;left:2px;right:0;bottom:-5px;height:7px;background:linear-gradient(90deg,rgba(99,102,241,.2),rgba(99,102,241,0));border-radius:50%}
+    .hero p{max-width:600px;margin:0;color:#536078;font-size:14px;line-height:1.85}
+    .hero-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:23px}
+    .hero-note{display:flex;align-items:center;gap:8px;color:#6D7890;font-size:10px;font-weight:600}.hero-note svg{color:var(--teal)}
+    .hero-art{position:relative;min-height:285px;display:flex;align-items:center;justify-content:center}
+    .art-grid{position:absolute;inset:10px 0 0 10px;border-radius:24px;background-image:linear-gradient(rgba(105,117,155,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(105,117,155,.07) 1px,transparent 1px);background-size:24px 24px;mask-image:radial-gradient(ellipse at center,#000 35%,transparent 78%)}
+    .art-orbit{position:absolute;width:310px;height:250px;border:1px solid rgba(99,102,241,.18);border-radius:50%;transform:rotate(-20deg)}
+    .art-orbit:before,.art-orbit:after{content:"";position:absolute;border:1px solid rgba(99,102,241,.12);border-radius:50%;inset:23px -17px;transform:rotate(42deg)}
+    .art-orbit:after{inset:51px -30px;transform:rotate(-32deg)}
+    .art-node{position:absolute;width:9px;height:9px;border:2px solid #fff;border-radius:50%;background:#7771E8;box-shadow:0 0 0 4px rgba(99,102,241,.12)}
+    .node-a{top:43px;left:20%}.node-b{top:35px;right:20%;background:#0F9B8E}.node-c{bottom:39px;left:18%;background:#D19B3C}.node-d{right:13%;bottom:57px}
+    .art-card{position:relative;z-index:2;width:min(340px,86%);padding:19px 20px 17px;border:1px solid rgba(215,221,238,.95);border-radius:16px;background:rgba(255,255,255,.94);box-shadow:0 24px 65px rgba(31,43,87,.13);transform:rotate(-2deg)}
+    .art-card-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:15px}
+    .art-doc-icon{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:#EEF2FF;color:var(--indigo)}
+    .art-card-label{font-size:8px;letter-spacing:.15em;font-weight:850;color:#7A849A;text-transform:uppercase}
+    .art-pill{border-radius:99px;padding:5px 8px;background:#E9F6F1;color:#0F766E;font-size:8px;font-weight:800}
+    .art-card h3{font-family:Georgia,"Times New Roman",serif;margin:0 0 7px;font-size:17px;line-height:1.26;font-weight:500;color:#1B2544}
+    .art-card p{font-size:9px;line-height:1.65;color:#758097;margin:0}
+    .art-rule{height:1px;background:#E8EBF3;margin:14px 0 12px}
+    .art-meta{display:flex;align-items:center;justify-content:space-between;color:#68748D;font-size:8px;font-weight:680}
+    .art-bars{display:flex;gap:4px;align-items:flex-end;height:26px}.art-bars i{display:block;width:5px;border-radius:4px 4px 1px 1px;background:linear-gradient(#8078E8,#C4C0F8)}.art-bars i:nth-child(1){height:9px}.art-bars i:nth-child(2){height:15px}.art-bars i:nth-child(3){height:12px}.art-bars i:nth-child(4){height:21px}.art-bars i:nth-child(5){height:17px}.art-bars i:nth-child(6){height:25px}
+    .float-note{position:absolute;z-index:3;display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid #E1E5F0;border-radius:12px;background:#fff;box-shadow:0 12px 30px rgba(31,43,87,.08);font-size:9px;font-weight:760;color:#43506B}
+    .float-note svg{color:var(--indigo)}.float-one{top:28px;left:0}.float-two{right:0;bottom:27px}
+    .workflow{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin:0 0 25px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.83);box-shadow:var(--shadow);overflow:hidden}
+    .workflow-step{display:flex;align-items:center;gap:11px;padding:14px 17px;position:relative}.workflow-step:not(:last-child):after{content:"";position:absolute;right:0;top:20%;height:60%;width:1px;background:var(--line)}
+    .workflow-number{width:29px;height:29px;display:grid;place-items:center;border-radius:9px;background:var(--indigo-soft);color:var(--indigo);font-family:Georgia,serif;font-size:13px;flex:0 0 auto}
+    .workflow-step strong{display:block;font-size:10px;color:#25304C}.workflow-step span:last-child{display:block;color:#7A8498;font-size:8px;margin-top:2px}
+    .main-grid{display:grid;grid-template-columns:minmax(0,1fr) 314px;gap:20px;align-items:start;padding-bottom:32px}.main-col,.side-col{display:grid;gap:17px;min-width:0}
+    .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden;min-width:0}
+    .panel-pad{padding:22px}.panel-head{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:16px}
+    .panel-heading{display:flex;align-items:flex-start;gap:12px}.panel-icon{width:36px;height:36px;display:grid;place-items:center;flex:0 0 auto;border-radius:11px;background:var(--indigo-soft);color:var(--indigo)}
+    .panel-title{color:var(--ink);font-size:15px;font-weight:780;letter-spacing:-.025em}.panel-sub{margin-top:4px;color:var(--muted);font-size:10px;line-height:1.65}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;border:1px solid var(--line);border-radius:10px;padding:8px 13px;background:#fff;color:#26314D;font-size:10px;font-weight:730;cursor:pointer;transition:background .16s,border-color .16s,transform .16s,box-shadow .16s}
+    .btn:hover{border-color:#BCC5DA;background:#F8F9FD;transform:translateY(-1px)}.btn:active{transform:translateY(0)}.btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+    .btn-primary{border-color:var(--indigo);background:var(--indigo);color:#fff;box-shadow:0 4px 12px rgba(67,56,202,.16)}.btn-primary:hover{border-color:var(--indigo-deep);background:var(--indigo-deep);color:#fff}
+    .btn-soft{border-color:#D9DEFF;background:#F3F4FF;color:#39358F}.btn-soft:hover{background:#E9EBFF;border-color:#BFC6FF}.btn-small{min-height:31px;padding:6px 10px;font-size:9px}
+    .search-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}.search-wrap{position:relative;min-width:0}.search-icon{position:absolute;left:15px;top:50%;transform:translateY(-50%);color:#98A2B7;pointer-events:none}
+    .search-input{width:100%;min-height:53px;border:1px solid #C9D1E1;border-radius:11px;background:#fff;color:var(--ink);padding:13px 15px 13px 45px;outline:none;font-size:12px;transition:border-color .16s,box-shadow .16s}
+    .search-input::placeholder{color:#9AA4B7}.search-input:focus,.field select:focus,.advanced-filters input:focus{border-color:var(--indigo);box-shadow:0 0 0 4px rgba(67,56,202,.09)}
+    .search-form .btn{min-height:53px;padding-inline:19px}.filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin-top:14px}.field{min-width:0}.field label{display:block;margin:0 0 6px 1px;color:#58647C;font-size:9px;font-weight:750}
+    .field select,.advanced-filters input{width:100%;min-height:40px;border:1px solid var(--line);border-radius:9px;background:#FBFCFF;color:#27324C;padding:8px 10px;font-size:10px;outline:none}
+    .advanced-filters{margin-top:15px;border-top:1px solid #EDF0F6;padding-top:13px}.advanced-filters summary{display:inline-flex;align-items:center;gap:8px;cursor:pointer;list-style:none;color:var(--indigo);font-size:10px;font-weight:760}.advanced-filters summary::-webkit-details-marker{display:none}.advanced-filters summary:before{content:"＋";display:grid;place-items:center;width:19px;height:19px;border:1px solid #D9DEFF;border-radius:6px;background:var(--indigo-soft);font-size:11px}.advanced-filters[open] summary:before{content:"−"}.advanced-filters .filters{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:13px}
+    .topic-label{margin:17px 0 9px;color:#818BA0;font-size:8px;font-weight:850;letter-spacing:.15em;text-transform:uppercase}.topic-row{display:flex;gap:7px;flex-wrap:wrap}.chip{min-height:30px;border:1px solid #E0E5F0;border-radius:999px;background:#FAFBFE;color:#59647C;padding:5px 11px;font-size:9px;font-weight:650;cursor:pointer;transition:all .15s}.chip:hover{border-color:#BFC6FF;background:var(--indigo-soft);color:var(--indigo-deep)}
+    .notice{margin-top:13px;border:1px solid #E5E9F2;border-radius:10px;background:#FAFBFE;padding:10px 12px;color:#68748B;font-size:9px;line-height:1.6}.notice.error{border-color:#FECACA;background:#FFF4F4;color:#991B1B}.notice.good{border-color:#B7E7D6;background:#F0FBF6;color:#116149}
+    .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.kpi{min-width:0;border:1px solid var(--line);border-radius:13px;background:linear-gradient(180deg,#fff,#FCFCFF);box-shadow:0 2px 8px rgba(34,46,85,.025);padding:14px 15px;position:relative;overflow:hidden}
+    .kpi:after{content:"";position:absolute;right:-20px;top:-26px;width:72px;height:72px;border-radius:50%;background:rgba(99,102,241,.045)}.kpi .label{color:#657089;font-size:9px;font-weight:700}.kpi .value{position:relative;z-index:1;margin-top:5px;color:#1A2542;font-size:24px;font-weight:800;letter-spacing:-.05em;line-height:1.1}.kpi .hint{margin-top:5px;color:#8992A5;font-size:8px}
+    .result-panel{scroll-margin-top:92px}.result-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:16px}.result-count{margin-top:5px;color:#7B859A;font-size:9px}.tabs{display:flex;gap:4px;border:1px solid #E6E9F2;border-radius:10px;background:#F5F6FA;padding:3px}.tab{min-height:31px;border:0;border-radius:7px;background:transparent;color:#758098;padding:6px 12px;font-size:9px;font-weight:730;cursor:pointer}.tab.active{background:#fff;color:var(--indigo);box-shadow:0 1px 3px rgba(17,26,51,.1)}.tab-content{display:none}.tab-content.active{display:block}
+    .results{display:grid;gap:12px}.paper-card{content-visibility:auto;contain-intrinsic-size:260px;border:1px solid #E4E8F1;border-radius:13px;background:#fff;padding:18px 19px;transition:border-color .16s,box-shadow .16s,transform .16s}.paper-card:hover{border-color:#C9CEFA;box-shadow:0 8px 24px rgba(31,42,83,.055);transform:translateY(-1px)}
+    .paper-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#79849A;font-size:9px}.type-pill{display:inline-flex;align-items:center;min-height:22px;border:1px solid #E4E8F0;border-radius:999px;background:#F7F8FC;padding:3px 9px;color:#536079;font-size:8px;font-weight:760;text-transform:capitalize}.paper-card time{white-space:nowrap;font-variant-numeric:tabular-nums}
+    .paper-card h3{margin:11px 0 6px;font-family:Georgia,"Times New Roman",serif;font-size:19px;line-height:1.36;font-weight:600;letter-spacing:-.02em;color:#18213D}.paper-title-link{color:inherit;text-decoration:none;text-decoration-color:#A5B4FC;text-decoration-thickness:1px;text-underline-offset:4px}.paper-title-link:hover{color:var(--indigo);text-decoration:underline}.paper-authors{margin:0;color:#4F5C75;font-size:10px;line-height:1.7}.paper-venue{margin:4px 0 0;color:#78839A;font-size:9px}
+    .paper-tags{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:12px 0 10px}.topic-tag,.metric-chip{display:inline-flex;align-items:center;border:1px solid #E1E5FF;border-radius:999px;background:#F1F3FF;color:#47439A;padding:4px 8px;font-size:8px;font-weight:650}.metric-chip{border-color:#E4E8EF;background:#F7F8FA;color:#526078;font-variant-numeric:tabular-nums}
+    .abstract-details{margin-top:12px;border-top:1px solid #EDF0F5;padding-top:11px}.abstract-details summary{color:var(--indigo);cursor:pointer;font-size:9px;font-weight:760;list-style:none}.abstract-details summary::-webkit-details-marker{display:none}.abstract-details summary:after{content:"＋";float:right;color:#7E89A0}.abstract-details[open] summary:after{content:"−"}.abstract-text{margin:10px 0 1px;color:#526078;font-size:10px;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere}
+    .paper-card-actions{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-top:13px}.paper-action{display:inline-flex;align-items:center;gap:6px;min-height:31px;border:1px solid #D9DEFF;border-radius:8px;background:#F1F3FF;color:#37358F;padding:6px 10px;font-size:9px;font-weight:750;transition:all .15s}.paper-action:hover{border-color:var(--indigo);background:#E6E9FF}.paper-action-primary{border-color:#B7E7D6;background:#F0FBF6;color:#116149}.paper-action-primary:hover{border-color:#5BC6A0;background:#E2F8EF}.status-pill{display:inline-flex;align-items:center;min-height:22px;border-radius:99px;padding:4px 8px;background:#F5F6F9;color:#778198;font-size:8px}.status-open{background:#EAF8F2;color:#147455}
+    .paper-card-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;padding-top:11px;border-top:1px solid #EDF0F5}.select-paper{display:inline-flex;align-items:center;gap:8px;color:#657089;font-size:9px;cursor:pointer}.select-paper input{width:14px;height:14px;accent-color:var(--indigo)}.paper-doi{color:#8A94A8;font-size:8px;overflow-wrap:anywhere}
+    .empty-state,.list-empty{border:1px dashed #D8DEEA;border-radius:12px;background:#FBFCFF;padding:36px 18px;color:#7A849A;text-align:center;font-size:10px}.empty-state strong{display:block;margin:9px 0 5px;color:#27324D;font-size:13px}.empty-state p{margin:0;color:#7A849A;font-size:9px}.empty-icon{width:42px;height:42px;margin:auto;display:grid;place-items:center;border:1px solid #E1E5FA;border-radius:13px;background:#F1F3FF;color:var(--indigo);font-size:21px}
+    .paper-skeleton{border:1px solid var(--line);border-radius:12px;background:#fff;padding:17px}.paper-skeleton span,.paper-skeleton i,.paper-skeleton b{display:block;border-radius:6px;background:linear-gradient(90deg,#F1F3F8 25%,#E7EBF4 40%,#F1F3F8 60%);background-size:300% 100%;animation:shimmer 1.3s ease-in-out infinite}.paper-skeleton span{width:22%;height:17px}.paper-skeleton i{height:10px;margin-top:13px}.paper-skeleton i:nth-child(2){width:84%}.paper-skeleton i:nth-child(3){width:55%}.paper-skeleton b{width:28%;height:26px;margin-top:16px}@keyframes shimmer{0%{background-position:100% 0}100%{background-position:0 0}}
+    .action-panel{scroll-margin-top:92px}.action-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.action-grid .btn{width:100%}.action-status{margin-top:12px}.output{min-height:70px;border:1px solid var(--line);border-radius:11px;background:#FAFBFE;padding:14px;color:#47536C;font-size:10px;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere}
+    .side-col{gap:14px}.side-panel{scroll-margin-top:92px}.side-panel .panel-pad{padding:18px}.side-title{margin-bottom:4px;color:#1D2846;font-size:12px;font-weight:790;letter-spacing:-.015em}.side-note{margin:7px 0 0;color:#59657B;font-size:9px;line-height:1.8}.side-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:13px}.count-label{color:#818BA0;font-size:8px;font-weight:700}
+    .assistant-panel{position:relative;background:linear-gradient(155deg,#FFFFFF 0%,#F6F7FF 100%);border-color:#D9DDF7}.assistant-panel:before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,#4338CA,#8B86EE,#80C8C1)}
+    .assistant-visual{height:72px;margin:-2px 0 14px;border-radius:11px;background:linear-gradient(110deg,#F0F2FF,#F7FAFF);display:flex;align-items:center;justify-content:center;gap:12px;overflow:hidden;position:relative}
+    .assistant-visual:before,.assistant-visual:after{content:"";position:absolute;width:125px;height:125px;border:1px solid rgba(67,56,202,.11);border-radius:50%;top:-62px}.assistant-visual:before{left:26px}.assistant-visual:after{right:28px}
+    .assistant-orb{width:43px;height:43px;border:1px solid #D4D9FF;border-radius:14px;background:#fff;display:grid;place-items:center;color:var(--indigo);box-shadow:0 6px 15px rgba(67,56,202,.08);z-index:1}
+    .assistant-intro{margin:8px 0 13px;color:#56627A;font-size:9px;line-height:1.8}.assistant-feature{display:flex;gap:8px;align-items:center;margin:10px 0;color:#5C6780;font-size:8px}.assistant-feature span:first-child{width:21px;height:21px;border-radius:7px;background:#EDF1FF;display:grid;place-items:center;color:var(--indigo)}.assistant-panel .btn{width:100%;margin-top:9px}.assistant-hint{color:#8791A4;font-size:8px;line-height:1.6;margin-top:9px}
+    .list{display:grid;gap:7px}.saved-item{display:flex;align-items:flex-start;gap:9px;border:1px solid #E8EBF2;border-radius:10px;background:#fff;padding:10px}.saved-item-mark{width:28px;height:28px;display:grid;place-items:center;flex:0 0 auto;border-radius:8px;background:#F0F2FF;color:var(--indigo);font-size:12px}.saved-item-body{min-width:0}.saved-item strong,.history-item strong{display:block;color:#26314D;font-size:9px;line-height:1.55;font-weight:720}.saved-item span,.history-item span{display:block;margin-top:3px;color:#8490A4;font-size:8px;line-height:1.5}.saved-item a{display:inline-block;margin-top:6px;color:var(--indigo);font-size:8px;font-weight:730}.history-item{width:100%;display:block;text-align:left;border:1px solid #E8EBF2;border-radius:10px;background:#fff;padding:10px;cursor:pointer;transition:border-color .15s,background .15s}.history-item:hover{border-color:#C9CEFA;background:#FAFAFF}
+    .metric-list{display:grid;gap:12px}.metric-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;color:#59657B;font-size:9px}.metric-row strong{color:#27324D}.bar{grid-column:1/-1;height:6px;overflow:hidden;border-radius:99px;background:#EEF0F6}.bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#5148D8,#8B86EE)}.tag{display:inline-flex;align-items:center;border:1px solid #E1E5EE;border-radius:99px;background:#F8F9FC;color:#59657A;padding:4px 8px;font-size:8px}
+    .principle-card{background:#FBFCFF;border:1px solid #E6EAF3;border-radius:11px;padding:13px;margin-top:10px}.principle-card strong{display:block;color:#34405B;font-size:9px}.principle-card span{display:block;margin-top:4px;color:#7A859B;font-size:8px;line-height:1.6}
+    .footer{border-top:1px solid var(--line);background:#fff;padding:22px 0 28px;color:#7B8599;font-size:9px}.footer-inner{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.footer strong{color:#25304C}.footer-links{display:flex;gap:16px}.footer-links a:hover{color:var(--indigo)}
+    .loading{display:inline-flex;align-items:center;gap:8px}.spinner{width:13px;height:13px;border:2px solid #D6DAFA;border-top-color:var(--indigo);border-radius:50%;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+    @media(max-width:1080px){.main-grid{grid-template-columns:minmax(0,1fr) 285px;gap:14px}.hero{grid-template-columns:minmax(0,1fr) minmax(320px,.85fr);gap:18px}.workflow-step{padding-inline:12px}}
+    @media(max-width:850px){.hero{grid-template-columns:1fr;gap:5px;padding-top:40px}.hero-art{min-height:245px}.hero-copy{max-width:720px}.main-grid{grid-template-columns:1fr}.side-col{grid-template-columns:repeat(2,minmax(0,1fr))}.side-col #integrity{grid-column:1/-1}}
+    @media(max-width:640px){.shell{width:min(100% - 28px,1280px)}.nav{min-height:65px;gap:8px;flex-wrap:wrap;padding:9px 0}.brandmark{width:36px;height:36px}.brand-copy strong{font-size:12px}.brand-copy small{font-size:7px}.navlinks{order:3;width:100%;max-width:100%;overflow-x:auto;white-space:nowrap;scrollbar-width:none}.navlinks::-webkit-scrollbar{display:none}.navlinks a{font-size:9px;padding:8px 10px}.nav-actions{margin-left:auto}.hero{padding:31px 0 24px;min-height:0}.hero h1{font-size:clamp(36px,10vw,47px)}.hero p{font-size:12px}.hero-art{min-height:220px}.art-card{width:min(310px,85%);padding:15px}.art-card h3{font-size:15px}.art-orbit{width:250px;height:200px}.float-one{left:0;top:12px}.float-two{right:0;bottom:13px}.workflow{grid-template-columns:repeat(2,1fr);margin-bottom:18px}.workflow-step{padding:12px}.workflow-step:nth-child(2):after{display:none}.workflow-step:nth-child(-n+2){border-bottom:1px solid var(--line)}.main-grid{gap:14px}.panel-pad{padding:16px}.filters{grid-template-columns:repeat(2,minmax(0,1fr))}.filters .field:last-child{grid-column:auto}.advanced-filters .filters{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.side-col{grid-template-columns:1fr}.side-col #integrity{grid-column:auto}.action-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.result-head{align-items:flex-start;flex-direction:column}.paper-card{padding:15px}.paper-card h3{font-size:17px}.search-form{grid-template-columns:1fr}.search-form .btn{min-height:45px}.paper-card-foot{align-items:flex-start;flex-direction:column}}
+    @media(max-width:390px){.workflow-step{gap:8px;padding:10px}.workflow-number{width:25px;height:25px}.workflow-step strong{font-size:9px}.workflow-step span:last-child{font-size:7px}.filters,.advanced-filters .filters{grid-template-columns:1fr}.hero-art{min-height:195px}.float-note{font-size:8px;padding:8px 9px}}
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;scroll-behavior:auto!important;transition:none!important}}
+  </style>
+</head>
+<body>
+<header class="topbar">
+  <div class="shell nav">
+    <a class="brand" href="/" aria-label="AI Research Scientist home">
+      <span class="brandmark" aria-hidden="true">
+        <svg viewBox="0 0 28 28" fill="none"><path d="M4 7c3.6-.8 6.9-.1 10 2.2C17 6.9 20.4 6.2 24 7v13.8c-3.7-.8-7-.1-10 2.1-3-2.2-6.3-2.9-10-2.1V7Z" stroke="white" stroke-width="1.5" stroke-linejoin="round"/><path d="M14 9.2v13.1M8 11.5c1.5.1 2.8.5 4 1.2m-4 2.5c1.5.1 2.8.5 4 1.2m8-4.9c-1.5.1-2.8.5-4 1.2m4 2.5c-1.5.1-2.8.5-4 1.2" stroke="white" stroke-width="1.15" stroke-linecap="round"/><circle cx="14" cy="4.2" r="1.4" fill="#D7D5FF"/></svg>
+      </span>
+      <span class="brand-copy"><strong>AI Research Scientist</strong><small>DISCOVER · EXAMINE · UNDERSTAND</small></span>
+    </a>
+    <nav class="navlinks" aria-label="Main navigation">
+      <a href="#workspace" class="active">Discover</a>
+      <a href="#library">Library</a>
+      <a href="#compare">Compare</a>
+      <a href="#analyticsTab" data-nav-tab="analyticsTab">Analytics</a>
+      <a href="#assistant">Research assistant</a>
+    </nav>
+    <div class="nav-actions"><button class="btn btn-primary nav-search" id="focusSearch" type="button" aria-label="Start a new search" title="New search"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true"><circle cx="8.8" cy="8.8" r="5.7" stroke="currentColor" stroke-width="1.7"/><path d="m13 13 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button></div>
+  </div>
+</header>
+<main>
+  <div class="shell">
+    <section class="hero" aria-labelledby="page-title">
+      <div class="hero-copy">
+        <div class="eyebrow">A considered space for scholarly work</div>
+        <h1 id="page-title">Good research begins with <em>good questions.</em></h1>
+        <p>Discover the literature, examine original studies, compare findings and organize evidence with a clear, thoughtful research workflow.</p>
+        <div class="hero-actions">
+          <button class="btn btn-primary" data-focus-search type="button">Begin a literature search <span aria-hidden="true">→</span></button>
+          <span class="hero-note"><svg viewBox="0 0 18 18" width="15" height="15" fill="none" aria-hidden="true"><path d="m3.5 9.2 3.4 3.4 7.6-7.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Built around evidence and source verification</span>
+        </div>
+      </div>
+      <div class="hero-art" aria-label="Illustration of connected scholarly papers and research insights" role="img">
+        <div class="art-grid"></div><div class="art-orbit"></div>
+        <span class="art-node node-a"></span><span class="art-node node-b"></span><span class="art-node node-c"></span><span class="art-node node-d"></span>
+        <div class="float-note float-one"><svg viewBox="0 0 18 18" width="15" height="15" fill="none"><path d="M3 4.5h12v9H3zM6 7h6M6 10h4" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></svg>Scholarly literature</div>
+        <article class="art-card">
+          <div class="art-card-top"><div style="display:flex;align-items:center;gap:9px"><span class="art-doc-icon"><svg viewBox="0 0 20 20" width="19" height="19" fill="none"><path d="M5 2.8h6.5L15 6.3v10.9H5V2.8Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M11.2 2.9v3.8H15M7.5 10h5m-5 2.8h5m-5 2.8h3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></span><span class="art-card-label">Research brief</span></div><span class="art-pill">Evidence-led</span></div>
+          <h3>Connecting ideas across the literature</h3>
+          <p>Trace a research question through publications, methods, findings and related work.</p>
+          <div class="art-rule"></div>
+          <div class="art-meta"><span>DISCOVER · EXAMINE · SYNTHESIZE</span><span class="art-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+        </article>
+        <div class="float-note float-two"><svg viewBox="0 0 18 18" width="15" height="15" fill="none"><circle cx="9" cy="9" r="6.5" stroke="currentColor" stroke-width="1.2"/><path d="m6 9 2 2 4-4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>Evidence you can revisit</div>
+      </div>
+    </section>
+
+    <section class="workflow" aria-label="Research workflow">
+      <div class="workflow-step"><span class="workflow-number">01</span><div><strong>Discover</strong><span>Find relevant literature</span></div></div>
+      <div class="workflow-step"><span class="workflow-number">02</span><div><strong>Examine</strong><span>Read sources and abstracts</span></div></div>
+      <div class="workflow-step"><span class="workflow-number">03</span><div><strong>Compare</strong><span>Review methods and findings</span></div></div>
+      <div class="workflow-step"><span class="workflow-number">04</span><div><strong>Organize</strong><span>Save and export evidence</span></div></div>
+    </section>
+
+    <section class="main-grid" id="workspace">
+      <div class="main-col">
+        <section class="panel discover-panel" id="discover" aria-labelledby="discover-title">
+          <div class="panel-pad">
+            <div class="panel-head">
+              <div class="panel-heading">
+                <span class="panel-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><circle cx="10.8" cy="10.8" r="6.6" stroke="currentColor" stroke-width="1.7"/><path d="m15.8 15.8 4.2 4.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+                <div><div class="panel-title" id="discover-title">Explore scholarly research</div><div class="panel-sub">Search across literature by research topic, title, author, abstract or DOI.</div></div>
+              </div>
+              <span class="kicker">Literature discovery</span>
+            </div>
+            <form id="searchForm">
+              <div class="search-form">
+                <div class="search-wrap"><span class="search-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" fill="none"><circle cx="8.8" cy="8.8" r="5.7" stroke="currentColor" stroke-width="1.7"/><path d="m13 13 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><input class="search-input" id="query" name="query" maxlength="180" placeholder="Try: trustworthy machine learning for medical imaging" required aria-label="Research topic"></div>
+                <button class="btn btn-primary" id="searchBtn" type="submit">Explore papers <span aria-hidden="true">→</span></button>
+              </div>
+              <div class="filters">
+                <div class="field"><label for="field">Search within</label><select id="field"><option>All fields</option><option>Title</option><option>Author</option><option>Abstract</option></select></div>
+                <div class="field"><label for="limit">Papers to show</label><select id="limit"><option>10</option><option>20</option><option>30</option><option selected>50</option></select></div>
+                <div class="field"><label for="sort">Sort results</label><select id="sort"><option>Most relevant</option><option>Newest first</option><option value="Most downloaded">Most downloaded</option><option value="Most viewed">Most viewed</option></select></div>
+              </div>
+              <details class="advanced-filters"><summary>More research filters</summary>
+                <div class="filters">
+                  <div class="field"><label for="yearFrom">From year</label><input id="yearFrom" type="number" min="1800" max="2100" placeholder="2018"></div>
+                  <div class="field"><label for="yearTo">To year</label><input id="yearTo" type="number" min="1800" max="2100" placeholder="2026"></div>
+                  <div class="field"><label for="workType">Publication type</label><select id="workType"><option>All types</option><option>Journal article</option><option>Conference paper</option><option>Preprint</option><option>Review</option><option>Book</option><option>Dataset</option></select></div>
+                  <div class="field"><label for="access">Availability</label><select id="access"><option>Any access</option><option>Open access only</option><option>PDF available</option></select></div>
+                </div>
+              </details>
+            </form>
+            <div class="topic-label">Explore a field of study</div>
+            <div class="topic-row">
+              <button class="chip" type="button" data-topic="generative AI">Generative AI</button><button class="chip" type="button" data-topic="climate change">Climate change</button><button class="chip" type="button" data-topic="artificial intelligence healthcare">AI in healthcare</button><button class="chip" type="button" data-topic="robotics">Robotics</button><button class="chip" type="button" data-topic="cybersecurity">Cybersecurity</button><button class="chip" type="button" data-topic="renewable energy">Renewable energy</button><button class="chip" type="button" data-topic="natural language processing">Natural language processing</button><button class="chip" type="button" data-topic="bioinformatics">Bioinformatics</button>
+            </div>
+            <div id="searchStatus" class="notice" role="status" aria-live="polite">Your research workspace is ready. Enter a question or topic to begin.</div>
+          </div>
+        </section>
+
+        <section class="kpis" aria-label="Research metrics">
+          <div class="kpi"><div class="label">Papers found</div><div class="value" id="kpiPapers">—</div><div class="hint">In this result set</div></div>
+          <div class="kpi"><div class="label">Distinct authors</div><div class="value" id="kpiAuthors">—</div><div class="hint">Across returned papers</div></div>
+          <div class="kpi"><div class="label">Publication span</div><div class="value" id="kpiYears" style="font-size:17px">—</div><div class="hint">Available publication years</div></div>
+          <div class="kpi"><div class="label">Topic diversity</div><div class="value" id="kpiEntropy">—</div><div class="hint">Category diversity · bits</div></div>
+        </section>
+
+        <section class="panel result-panel" id="resultsPanel" aria-labelledby="results-title">
+          <div class="panel-pad">
+            <div class="result-head">
+              <div><div class="panel-title" id="results-title">Research results</div><div class="result-count" id="resultCount">Your papers will appear here</div></div>
+              <div class="tabs" role="tablist" aria-label="Result views"><button class="tab active" type="button" data-tab="papersTab" role="tab" aria-selected="true">Papers</button><button class="tab" type="button" data-tab="analyticsTab" role="tab" aria-selected="false">Research insights</button></div>
+            </div>
+            <div class="tab-content active" id="papersTab" role="tabpanel"><div id="results" class="results" aria-live="polite" aria-busy="false"><div class="empty-state"><div class="empty-icon">⌕</div><strong>Your research starts here</strong><p>Search a topic to explore papers, abstracts, authors and publication links.</p></div></div></div>
+            <div class="tab-content" id="analyticsTab" role="tabpanel"><div id="analyticsContent" class="empty-state">Run a search to explore descriptive patterns in your result set.</div></div>
+          </div>
+        </section>
+
+        <section class="panel action-panel" id="compare" aria-labelledby="actions-title">
+          <div class="panel-pad">
+            <div class="panel-head"><div class="panel-heading"><span class="panel-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><path d="M4 7h10m-3-3 3 3-3 3M20 17H10m3-3-3 3 3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><div class="panel-title" id="actions-title">Compare and organize</div><div class="panel-sub">Select papers above to compare findings, save references or export citations.</div></div></div><span class="count-label" id="selectedCount">0 selected</span></div>
+            <div class="action-grid"><button class="btn btn-soft" id="compareBtn" disabled>Compare selected</button><button class="btn" id="saveBtn" disabled>Save to library</button><button class="btn" data-export="csv" disabled>Export CSV</button><button class="btn" data-export="bibtex" disabled>Export BibTeX</button><button class="btn" data-export="ris" disabled>Export RIS</button><button class="btn" data-export="json" disabled>Export JSON</button></div>
+            <div id="actionStatus" class="notice action-status" role="status" aria-live="polite">Select one or more papers to begin.</div>
+            <div id="comparisonWrap" style="display:none;margin-top:14px"><div class="side-title">Paper comparison</div><div id="comparison" class="output"></div></div>
+          </div>
+        </section>
+      </div>
+
+      <aside class="side-col" aria-label="Research tools and saved work">
+        <section class="panel side-panel assistant-panel" id="assistant">
+          <div class="panel-pad">
+            <div class="assistant-visual" aria-hidden="true"><div class="assistant-orb"><svg viewBox="0 0 24 24" width="22" height="22" fill="none"><path d="M12 3.5 14 9l5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2 2-5.5Z" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/><path d="m19 16 .9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16Z" fill="currentColor"/></svg></div></div>
+            <div class="panel-heading"><span class="panel-icon" aria-hidden="true">✧</span><div><div class="side-title">Research assistant</div><div class="panel-sub">Bring selected studies into conversation.</div></div></div>
+            <p class="assistant-intro">Prepare a structured synthesis of selected papers. Review shared findings, differences and limitations alongside the original sources.</p>
+            <div class="assistant-feature"><span>✓</span><span>Compare findings across selected studies</span></div><div class="assistant-feature"><span>↗</span><span>Keep source evidence central</span></div>
+            <button class="btn btn-primary" id="summaryBtn" disabled>Prepare research synthesis <span aria-hidden="true">→</span></button>
+            <div class="assistant-hint" id="assistantHint">Select papers from your results to prepare a focused synthesis.</div>
+            <div id="summaryWrap" style="display:none;margin-top:14px"><div class="side-title">Your synthesis</div><div id="summary" class="output"></div></div>
+          </div>
+        </section>
+
+        <section class="panel side-panel" id="library">
+          <div class="panel-pad"><div class="side-panel-head"><div><div class="side-title">Your research library</div><div class="panel-sub">A personal collection to revisit and develop.</div></div><div style="text-align:right"><div class="count-label" id="libraryCount">Saved papers</div><button class="btn btn-small" id="loadLibrary" type="button" style="margin-top:6px">Refresh</button></div></div><div id="libraryList" class="list"><div class="list-empty">Your saved papers will appear here.</div></div></div>
+        </section>
+
+        <section class="panel side-panel" id="recentSearches">
+          <div class="panel-pad"><div class="side-panel-head"><div><div class="side-title">Recent searches</div><div class="panel-sub">Return to a topic you explored.</div></div><button class="btn btn-small" id="loadHistory" type="button">Refresh</button></div><div id="historyList" class="list"><div class="list-empty">Your recent research topics will appear here.</div></div></div>
+        </section>
+
+        <section class="panel side-panel" id="integrity">
+          <div class="panel-pad"><div class="panel-heading"><span class="panel-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><path d="M12 3 20 6v5.5c0 4.5-3.2 7.6-8 9.5-4.8-1.9-8-5-8-9.5V6l8-3Z" stroke="currentColor" stroke-width="1.5"/><path d="m8.5 12 2.2 2.2 4.8-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><div class="side-title">Research standards</div><div class="panel-sub">A careful approach to evidence.</div></div></div>
+            <p class="side-note">Research records and abstracts may be incomplete. Descriptive analytics are not measures of scientific quality. AI-generated synthesis should be checked against original publications.</p>
+            <div class="principle-card"><strong>Verify before you cite</strong><span>Review the original paper, methods, results and limitations before relying on a claim.</span></div>
+            <p class="side-note">This workspace supports early-stage literature exploration; it does not replace peer review, expert judgement or independent verification.</p>
+          </div>
+        </section>
+      </aside>
+    </section>
+  </div>
+</main>
+<footer class="footer"><div class="shell footer-inner"><div><strong>AI Research Scientist</strong> <span>· Created by Pujari Ganesh</span></div><div class="footer-links"><a href="#workspace">Discover</a><a href="#library">Library</a><a href="#integrity">Research standards</a></div></div></footer>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const state = { papers: [], selected: new Set(), query: "" };
+  const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[ch]));
+  const safeLink = (value) => {
+    try { const url = new URL(String(value || "")); return url.protocol === "https:" ? url.href : ""; } catch { return ""; }
+  };
+  const formatNumber = (value) => Number(value || 0).toLocaleString();
+  async function api(path, options = {}) {
+    const response = await fetch(path, { headers: { "Content-Type": "application/json", ...(options.headers || {}) }, ...options });
+    const type = response.headers.get("content-type") || "";
+    const data = type.includes("application/json") ? await response.json() : await response.text();
+    if (!response.ok) throw new Error(typeof data === "object" ? (data.detail || `Request failed (${response.status})`) : `Request failed (${response.status})`);
+    return data;
+  }
+  function setNotice(id, message, kind = "") { const element = $(id); element.className = "notice" + (kind ? ` ${kind}` : ""); element.textContent = message; }
+  function selectedPapers() { return [...state.selected].map((index) => state.papers[index]).filter(Boolean); }
+  function updateActionButtons() {
+    const count = selectedPapers().length;
+    ["compareBtn", "saveBtn", "summaryBtn"].forEach((id) => { if ($(id)) $(id).disabled = count === 0 || (id === "compareBtn" && count < 2); });
+    document.querySelectorAll("[data-export]").forEach((button) => { button.disabled = state.papers.length === 0; });
+    const selectedCount = $("selectedCount");
+    if (selectedCount) selectedCount.textContent = `${count} selected`;
+    const assistantHint = $("assistantHint");
+    if (assistantHint) assistantHint.textContent = count ? `${count} paper${count === 1 ? "" : "s"} ready for a source-grounded synthesis.` : "Select papers from your results to prepare a focused synthesis.";
+    $("actionStatus").textContent = count ? `${count} paper(s) selected.` : (state.papers.length ? "Select papers using the checkboxes on the result cards." : "Select one or more papers to begin.");
+  }
+  function renderPapers() {
+    const container = $("results");
+    if (!state.papers.length) {
+      container.innerHTML = '<div class="empty-state"><div class="empty-icon">⌕</div><strong>No papers found</strong><p>Try a broader topic, another search field, or a different publication period.</p></div>';
+      container.setAttribute("aria-busy", "false");
+      return;
+    }
+    container.innerHTML = state.papers.map((paper, index) => {
+      const year = paper.published || "Publication date unavailable";
+      const type = paper.work_type || "Scholarly work";
+      const tags = (paper.categories || []).slice(0, 4).map((tag) => `<span class="topic-tag">${escapeHtml(tag)}</span>`).join("");
+      const abstract = paper.abstract ? escapeHtml(paper.abstract) : "An abstract is not available for this record.";
+      const publicationUrl = safeLink(paper.landing_url || paper.url || paper.doi_url || "");
+      const pdfUrl = safeLink(paper.pdf_url || "");
+      const title = escapeHtml(paper.title || "Untitled scholarly record");
+      const titleMarkup = publicationUrl ? `<a class="paper-title-link" href="${escapeHtml(publicationUrl)}" target="_blank" rel="noopener noreferrer" title="Open the publication page">${title}<span aria-hidden="true"> ↗</span></a>` : title;
+      const authors = escapeHtml((paper.authors || []).slice(0, 8).join(", ") || "Author information unavailable");
+      const venue = escapeHtml(paper.venue || paper.journal || paper.publisher || "");
+      const doi = paper.doi ? `DOI: ${escapeHtml(paper.doi)}` : "";
+      const accessBadge = pdfUrl ? '<span class="status-pill status-open">Full text available</span>' : '<span class="status-pill">Publisher access may be required</span>';
+      const publicationLink = publicationUrl ? `<a class="paper-action" href="${escapeHtml(publicationUrl)}" target="_blank" rel="noopener noreferrer">View publication <span aria-hidden="true">↗</span></a>` : "";
+      const pdfLink = pdfUrl ? `<a class="paper-action paper-action-primary" href="${escapeHtml(pdfUrl)}" target="_blank" rel="noopener noreferrer">Read full text <span aria-hidden="true">↗</span></a>` : "";
+      const metrics = [
+        Number.isFinite(Number(paper.download_count)) && paper.download_count !== null ? `Downloads ${formatNumber(paper.download_count)}` : "",
+        Number.isFinite(Number(paper.view_count)) && paper.view_count !== null ? `Views ${formatNumber(paper.view_count)}` : ""
+      ].filter(Boolean).map((value) => `<span class="metric-chip">${escapeHtml(value)}</span>`).join("");
+      return `<article class="paper-card">
+        <div class="paper-card-head"><span class="type-pill">${escapeHtml(type)}</span><time>${escapeHtml(year)}</time></div>
+        <h3>${titleMarkup}</h3>
+        <p class="paper-authors">${authors}</p>
+        ${venue ? `<p class="paper-venue">${venue}</p>` : ""}
+        ${tags || metrics ? `<div class="paper-tags">${tags}${metrics}</div>` : ""}
+        <details class="abstract-details"><summary>Read abstract</summary><p class="abstract-text">${abstract}</p></details>
+        <div class="paper-card-actions">${pdfLink}${publicationLink}${accessBadge}</div>
+        <div class="paper-card-foot"><label class="select-paper"><input type="checkbox" data-select="${index}" ${state.selected.has(index) ? "checked" : ""}><span>Select for research actions</span></label><span class="paper-doi">${doi}</span></div>
+      </article>`;
+    }).join("");
+    container.setAttribute("aria-busy", "false");
+    document.querySelectorAll("[data-select]").forEach((checkbox) => checkbox.addEventListener("change", () => {
+      const index = Number(checkbox.dataset.select);
+      if (checkbox.checked) state.selected.add(index); else state.selected.delete(index);
+      updateActionButtons();
+    }));
+  }
+  function renderAnalytics(data) {
+    $("kpiPapers").textContent = formatNumber(data.papers_in_result_set);
+    $("kpiAuthors").textContent = formatNumber(data.distinct_authors);
+    $("kpiYears").textContent = data.year_range || "—";
+    $("kpiEntropy").textContent = Number(data.category_entropy_bits || 0).toFixed(2);
+    const topics = data.frequent_topics || [];
+    const max = Math.max(1, ...topics.map((row) => Number(row.count || 0)));
+    const topicHtml = topics.length ? topics.map((row) => `<div class="metric-row"><span>${escapeHtml(row.topic)}</span><strong>${formatNumber(row.count)}</strong><div class="bar"><i style="width:${Math.max(2, Number(row.count) / max * 100)}%"></i></div></div>`).join("") : '<div class="side-note">No topic categories were supplied for these records.</div>';
+    const terms = (data.frequent_terms || []).map((row) => `<span class="tag">${escapeHtml(row.term)} · ${formatNumber(row.count)}</span>`).join(" ");
+    $("analyticsContent").innerHTML = `<div class="kpis" style="grid-template-columns:repeat(2,1fr);margin-bottom:14px"><div class="kpi"><div class="label">Result set</div><div class="value">${formatNumber(data.papers_in_result_set)}</div></div><div class="kpi"><div class="label">Unique authors</div><div class="value">${formatNumber(data.distinct_authors)}</div></div></div><div class="side-title">Frequent research topics</div><div class="metric-list">${topicHtml}</div><div class="side-title" style="margin-top:18px">Frequent terms</div><div class="tags">${terms || "Not available"}</div><div class="notice">${escapeHtml(data.interpretation || "Descriptive metrics only.")}</div>`;
+  }
+  async function runSearch(queryOverride) {
+    const query = String(queryOverride ?? $("query").value).trim();
+    if (!query) { setNotice("searchStatus", "Please enter a research topic.", "error"); $("query").focus(); return; }
+    $("query").value = query;
+    const y1 = $("yearFrom").value ? Number($("yearFrom").value) : null;
+    const y2 = $("yearTo").value ? Number($("yearTo").value) : null;
+    if (y1 !== null && y2 !== null && y1 > y2) { setNotice("searchStatus", "The start year must not be after the end year.", "error"); return; }
+    $("searchBtn").disabled = true;
+    $("searchBtn").innerHTML = '<span class="loading"><i class="spinner"></i> Searching</span>';
+    setNotice("searchStatus", "Searching scholarly literature…");
+    const resultsNode = $("results");
+    resultsNode.setAttribute("aria-busy", "true");
+    resultsNode.innerHTML = Array.from({ length: 4 }, () => '<div class="paper-skeleton"><span></span><i></i><i></i><b></b></div>').join("");
+    try {
+      const result = await api("/api/search", {
+        method: "POST",
+        body: JSON.stringify({
+          query, field: $("field").value, sort: $("sort").value, limit: Number($("limit").value),
+          year_from: $("yearFrom").value ? Number($("yearFrom").value) : null,
+          year_to: $("yearTo").value ? Number($("yearTo").value) : null,
+          work_type: $("workType").value, access: $("access").value
+        })
+      });
+      state.papers = result.papers || [];
+      state.selected.clear();
+      state.query = query;
+      const merged = Number(result.duplicates_merged || 0);
+      $("resultCount").textContent = `${formatNumber(state.papers.length)} research paper(s)${merged ? ` · ${formatNumber(merged)} duplicate records combined` : ""}`;
+      setNotice("searchStatus", state.papers.length
+        ? `Found ${formatNumber(state.papers.length)} papers for “${query}”.`
+        : "No papers were found. Try a broader search term or another search field.", state.papers.length ? "good" : "");
+      renderPapers();
+      renderAnalytics(result.analytics || {});
+      updateActionButtons();
+      loadHistory();
+    } catch (error) {
+      const message = String(error.message || "");
+      setNotice("searchStatus", /timeout|temporarily|provider|upstream|502|503|504/i.test(message)
+        ? "Search is taking longer than expected. Please try again in a moment."
+        : "We couldn't complete this search. Please try again.", "error");
+    } finally {
+      $("searchBtn").disabled = false;
+      $("searchBtn").textContent = "Explore papers";
+      resultsNode.setAttribute("aria-busy", "false");
+    }
+  }
+  function renderList(id, rows, type) {
+    const el = $(id);
+    const emptyText = type === "library" ? "Your saved papers will appear here." : "Your recent research topics will appear here.";
+    if (!rows || !rows.length) { el.innerHTML = `<div class="list-empty">${emptyText}</div>`; const count = $("libraryCount"); if (type === "library" && count) count.textContent = "0 saved"; return; }
+    if (type === "library") {
+      const count = $("libraryCount"); if (count) count.textContent = `${formatNumber(rows.length)} saved`;
+      el.innerHTML = rows.map((row) => {
+        const url = safeLink(row.url);
+        return `<article class="saved-item"><div class="saved-item-mark" aria-hidden="true">▤</div><div class="saved-item-body"><strong>${escapeHtml(row.title)}</strong><span>${escapeHtml(row.published || "Date unavailable")}${row.authors ? ` · ${escapeHtml(row.authors)}` : ""}</span>${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Open paper ↗</a>` : ""}</div></article>`;
+      }).join("");
+    } else {
+      el.innerHTML = rows.map((row) => `<button class="history-item" type="button" data-history-query="${escapeHtml(row.query)}"><strong>${escapeHtml(row.query)}</strong><span>${formatNumber(row.result_count)} results · ${escapeHtml(row.searched_at || "")}</span></button>`).join("");
+      el.querySelectorAll("[data-history-query]").forEach((button) => button.addEventListener("click", () => runSearch(button.dataset.historyQuery)));
+    }
+  }
+  async function loadLibrary() { $("libraryList").innerHTML = '<div class="list-empty">Loading your saved papers…</div>'; try { const data = await api("/api/bookmarks"); renderList("libraryList", data.papers, "library"); } catch { $("libraryList").innerHTML = '<div class="list-empty">Your saved papers will appear here when available.</div>'; } }
+  async function loadHistory() { $("historyList").innerHTML = '<div class="list-empty">Loading your recent searches…</div>'; try { const data = await api("/api/history"); renderList("historyList", data.searches, "history"); } catch { $("historyList").innerHTML = '<div class="list-empty">Your recent research topics will appear here.</div>'; } }
+  async function compareSelected() {
+    const papers = selectedPapers().slice(0, 4); if (papers.length < 2) return; setNotice("actionStatus", "Comparing selected papers…");
+    try { const data = await api("/api/compare", { method: "POST", body: JSON.stringify({ papers }) }); $("comparison").innerHTML = `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:10px"><thead><tr>${["Title","Publication","Authors","Topics"].map((h) => `<th style="text-align:left;padding:8px;border-bottom:1px solid var(--line);color:#4338CA">${h}</th>`).join("")}</tr></thead><tbody>${data.papers.map((p) => `<tr>${[p.title,p.published,p.authors,(p.categories||[]).join(", ")].map((v) => `<td style="padding:8px;border-bottom:1px solid var(--line);vertical-align:top">${escapeHtml(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`; $("comparisonWrap").style.display = "block"; setNotice("actionStatus", `Compared ${data.papers.length} papers.`, "good"); }
+    catch (error) { setNotice("actionStatus", /openalex|database_url|vercel|provider/i.test(error.message) ? "Comparison couldn't be completed. Please try again." : error.message, "error"); }
+  }
+  async function saveSelected() {
+    const papers = selectedPapers(); if (!papers.length) return; setNotice("actionStatus", "Saving selected papers…");
+    try { const data = await api("/api/bookmarks/add", { method: "POST", body: JSON.stringify({ papers }) }); setNotice("actionStatus", data.message || "Your selected papers have been saved.", "good"); loadLibrary(); }
+    catch (error) { setNotice("actionStatus", /database_url|postgresql|vercel/i.test(error.message) ? "Your library is temporarily unavailable. Please try again later." : error.message, "error"); }
+  }
+  async function synthesize() {
+    const papers = selectedPapers().slice(0, 8); if (!papers.length) return; $("summaryWrap").style.display = "block"; $("summary").textContent = "Preparing a careful research synthesis…"; setNotice("actionStatus", "Preparing your research synthesis…");
+    try { const data = await api("/api/ai-synthesis", { method: "POST", body: JSON.stringify({ query: state.query, papers }) }); $("summary").textContent = data.text || "No synthesis text was returned."; setNotice("actionStatus", "Research synthesis completed.", "good"); }
+    catch (error) { $("summary").textContent = /disabled|api key|provider|openai|vercel/i.test(error.message) ? "Research synthesis is not available right now. Your search results are still available." : error.message; setNotice("actionStatus", "Research synthesis is not available right now.", "error"); }
+  }
+  async function exportPapers(format) {
+    if (!state.papers.length) return;
+    try { const response = await fetch(`/api/export/${format}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ papers: state.papers }) }); if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.detail || `Export failed (${response.status})`); } const blob = await response.blob(); const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = ({csv:"research-papers.csv",bibtex:"research-references.bib",ris:"research-references.ris",json:"research-papers.json"})[format] || `research.${format}`; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url); setNotice("actionStatus", `${format.toUpperCase()} file downloaded.`, "good"); }
+    catch (error) { setNotice("actionStatus", "Your export could not be prepared. Please try again.", "error"); }
+  }
+  $("searchForm").addEventListener("submit", (event) => { event.preventDefault(); runSearch(); });
+  if ($("focusSearch")) $("focusSearch").addEventListener("click", () => { $("query").focus(); window.scrollTo({ top: 0, behavior: "smooth" }); });
+  document.querySelectorAll("[data-focus-search]").forEach((button) => button.addEventListener("click", () => { $("query").focus(); $("discover").scrollIntoView({ behavior: "smooth", block: "center" }); }));
+  document.querySelectorAll("[data-topic]").forEach((button) => button.addEventListener("click", () => { $("query").value = button.dataset.topic; runSearch(button.dataset.topic); }));
+  document.querySelectorAll("[data-tab]").forEach((button) => button.addEventListener("click", () => { document.querySelectorAll("[data-tab]").forEach((tab) => tab.classList.toggle("active", tab === button)); document.querySelectorAll(".tab-content").forEach((content) => content.classList.toggle("active", content.id === button.dataset.tab)); }));
+  $("compareBtn").addEventListener("click", compareSelected); $("saveBtn").addEventListener("click", saveSelected); $("summaryBtn").addEventListener("click", synthesize);
+  document.querySelectorAll("[data-export]").forEach((button) => button.addEventListener("click", () => exportPapers(button.dataset.export)));
+  $("loadLibrary").addEventListener("click", loadLibrary); $("loadHistory").addEventListener("click", loadHistory);
+  document.querySelectorAll(".navlinks a").forEach((link) => link.addEventListener("click", () => {
+    document.querySelectorAll(".navlinks a").forEach((item) => item.classList.toggle("active", item === link));
+  }));
+  document.querySelectorAll("[data-nav-tab]").forEach((link) => link.addEventListener("click", (event) => {
+    event.preventDefault();
+    const tabId = link.dataset.navTab;
+    const tab = document.querySelector(`[data-tab="${tabId}"]`);
+    if (tab) tab.click();
+    const target = $("resultsPanel");
+    if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+  }));
+  document.querySelectorAll("[data-scroll-top]").forEach((link) => link.addEventListener("click", () => { $("query").focus(); }));
+  updateActionButtons(); loadLibrary(); loadHistory();
+})();
+</script>
+</body>
+</html>

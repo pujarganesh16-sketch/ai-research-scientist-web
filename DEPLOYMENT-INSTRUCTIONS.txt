@@ -1,29 +1,28 @@
-AI RESEARCH SCIENTIST — PROFESSIONAL EDITORIAL REDESIGN
+AI RESEARCH SCIENTIST — SCHOLARLY EDITORIAL DESIGN
 
-This is a frontend-only update. It preserves the existing FastAPI backend and all current /api/* calls.
+This is a frontend-only replacement. It keeps the existing FastAPI routes and backend behaviour.
 
 UPLOAD
 1. Open the GitHub repository: pujarganesh16-sketch/ai-research-scientist-web
 2. Open the folder: ai-research-scientist-multisource
-3. Replace only index.html with this release's index.html.
-4. Do not replace app.py, requirements.txt, vercel.json, or environment variables.
-5. Commit the change to main. Vercel should deploy automatically.
+3. Upload this package's index.html and replace the existing index.html.
+4. Commit the change to main.
+5. Vercel should automatically deploy the frontend update.
 
-PRESERVED WORKFLOWS
-- POST /api/search with the existing query/filter payload
-- GET /api/bookmarks and /api/history
-- POST /api/compare
-- POST /api/bookmarks/add
-- POST /api/ai-synthesis
-- POST /api/export/{csv,bibtex,ris,json}
+DO NOT REPLACE
+- app.py
+- requirements.txt
+- vercel.json
+- Vercel environment variables
 
-DESIGN UPGRADES
-- Refined scientific book/network wordmark and compact navigation
-- Search-first editorial layout with clear hierarchy and restrained indigo palette
-- Paper cards with publication metadata, abstracts, DOI, PDF/publication links, and selection
-- Research analytics tab, KPI cards and responsive topic charts
-- Personal library and clickable recent searches
-- Dedicated research assistant panel for selected-paper synthesis
-- Loading skeletons, reduced-motion support, keyboard focus states, mobile layouts
+WHAT THE REDESIGN ADDS
+- Scholarly editorial visual language, warm neutral canvas and deep slate typography
+- Original embedded vector illustration (no third-party image dependency)
+- Clear four-stage academic research workflow
+- Prominent search workspace and refined filters
+- Polished result cards, analytics, compare and organize area
+- Dedicated research assistant panel, library and recent searches
+- Research standards panel
+- Responsive desktop and mobile layouts
 
-No API provider names or backend diagnostics are displayed to visitors. Provider provenance is not removed from backend records or export payloads.
+The frontend uses the existing same-origin API endpoints: /api/search, /api/compare, /api/bookmarks, /api/history, /api/bookmarks/add, /api/ai-synthesis, and /api/export/*.
