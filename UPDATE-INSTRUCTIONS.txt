@@ -1,0 +1,43 @@
+AI RESEARCH SCIENTIST — CLEAN INTERFACE + PERFORMANCE UPDATE
+
+Files in this package:
+- app.py: updated FastAPI backend
+- index.html: updated public interface
+- tests/test_multisource.py: updated local regression tests
+
+IMPORTANT: Your Vercel Root Directory is configured as:
+ai-research-scientist-multisource
+
+Upload ONLY app.py and index.html into that existing folder in GitHub:
+pujarganesh16-sketch/ai-research-scientist-web/ai-research-scientist-multisource/
+Replace the existing files with the same names, then commit to main.
+
+Do not upload these two files to the repository root. Do not change the Vercel
+Root Directory, requirements.txt, vercel.json, or environment variables.
+
+What changed:
+1. Removed visible source selector, collection names, external-index links,
+   per-provider result counts, and source badges from the public website.
+2. Search now automatically uses the public API sources configured on the server.
+3. Scopus and Web of Science are included automatically only when their
+   server-side API credentials are configured.
+4. Provider provenance remains in the underlying records and exports for
+   scholarly traceability, but it is not displayed as branding in the UI.
+5. Each search now returns no more than the user's selected total result limit,
+   rather than multiplying that limit by the number of data sources.
+6. Provider requests run concurrently with shorter network timeouts and a
+   bounded search wait. Repeated queries are cached for up to 120 seconds in a
+   warm function instance.
+7. The interface displays generic search progress and errors, not API/provider
+   diagnostics.
+
+Verification performed locally:
+- Python compile check: passed
+- JavaScript syntax check: passed
+- HTML parser smoke check: passed
+- 13 unit tests: passed
+
+Important: The cache is per warm serverless instance, not a shared persistent
+cache. Search speed varies with external providers, cold starts, and Vercel.
+This update has been tested locally with mocked provider responses; deploy and
+run live searches to verify the actual external services.

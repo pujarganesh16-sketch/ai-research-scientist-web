@@ -20,8 +20,10 @@ import os
 import re
 import time
 import xml.etree.ElementTree as ET
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from collections import Counter
+from concurrent.futures import ThreadPoolExecutor, wait
+from collections import Counter, OrderedDict
+from copy import deepcopy
+from threading import Lock
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
@@ -68,6 +70,10 @@ SOURCE_LABELS = {
 MAX_ABSTRACT_CHARS = 12_000
 MAX_SYNTHESIS_PAPERS = 8
 MAX_SYNTHESIS_ABSTRACT_CHARS = 1_800
+SEARCH_CACHE_TTL_SECONDS = 120
+SEARCH_CACHE_MAX_ENTRIES = 80
+SEARCH_CACHE: OrderedDict[tuple, tuple[float, Any]] = OrderedDict()
+SEARCH_CACHE_LOCK = Lock()
 STOPWORDS = set("""
 a about above after again against all also am an and any are as at be because been
 before being below between both but by can could did do does doing down during each
@@ -91,14 +97,14 @@ SESSION.headers.update({
     "Accept": "application/json",
 })
 _RETRY = Retry(
-    total=2,
-    connect=2,
-    read=1,
-    status=2,
-    backoff_factor=0.35,
-    status_forcelist=(429, 500, 502, 503, 504),
+    total=1,
+    connect=1,
+    read=0,
+    status=1,
+    backoff_factor=0.15,
+    status_forcelist=(500, 502, 503, 504),
     allowed_methods=frozenset({"GET"}),
-    respect_retry_after_header=True,
+    respect_retry_after_header=False,
 )
 SESSION.mount("https://", HTTPAdapter(max_retries=_RETRY, pool_connections=5, pool_maxsize=5))
 
@@ -119,10 +125,10 @@ class SearchRequest(BaseModel):
     field: Literal["All fields", "Title", "Author", "Abstract"] = "All fields"
     sort: Literal["Most relevant", "Newest first"] = "Most relevant"
     limit: int = Field(default=10, ge=1, le=MAX_RESULTS)
-    # Google Scholar is intentionally not included: it has no supported public
-    # bulk-search API. It is offered as an external search destination instead.
-    sources: list[Literal["openalex", "semantic_scholar", "crossref", "arxiv", "europe_pmc", "scopus", "web_of_science"]] = Field(
-        default_factory=lambda: list(API_SOURCE_IDS), max_length=7
+    # Source selection is automatic. The public interface never exposes provider controls.
+    # Licensed indexes are included only when valid server-side credentials are configured.
+    sources: list[Literal["openalex", "semantic_scholar", "crossref", "arxiv", "europe_pmc", "scopus", "web_of_science"]] | None = Field(
+        default=None, max_length=7
     )
 
 
@@ -328,7 +334,7 @@ def openalex_search_params(query: str, field: str, sort: str, limit: int) -> dic
 
 
 def request_openalex(params: dict[str, Any]) -> dict[str, Any]:
-    response = SESSION.get(OPENALEX_API, params=params, timeout=(6, 22))
+    response = SESSION.get(OPENALEX_API, params=params, timeout=(3, 8))
     response.raise_for_status()
     if len(response.content) > 15_000_000:
         raise RuntimeError("OpenAlex returned an unexpectedly large response.")
@@ -421,7 +427,7 @@ def search_semantic_scholar(query: str, field: str, sort: str, limit: int) -> li
         headers["x-api-key"] = SEMANTIC_SCHOLAR_API_KEY
     response = SESSION.get(
         "https://api.semanticscholar.org/graph/v1/paper/search",
-        params=params, headers=headers, timeout=(5, 14),
+        params=params, headers=headers, timeout=(3, 7),
     )
     response.raise_for_status()
     items = response.json().get("data") or []
@@ -456,7 +462,7 @@ def search_crossref(query: str, field: str, sort: str, limit: int) -> list[dict[
         params["query.bibliographic"] = query
     if sort == "Newest first":
         params.update({"sort": "published", "order": "desc"})
-    response = SESSION.get("https://api.crossref.org/works", params=params, timeout=(5, 14))
+    response = SESSION.get("https://api.crossref.org/works", params=params, timeout=(3, 7))
     response.raise_for_status()
     message = response.json().get("message") or {}
     papers = []
@@ -501,7 +507,7 @@ def search_arxiv(query: str, field: str, sort: str, limit: int) -> list[dict[str
         "sortBy": "submittedDate" if sort == "Newest first" else "relevance",
         "sortOrder": "descending",
     }
-    response = SESSION.get("https://export.arxiv.org/api/query", params=params, headers={"Accept": "application/atom+xml"}, timeout=(5, 16))
+    response = SESSION.get("https://export.arxiv.org/api/query", params=params, headers={"Accept": "application/atom+xml"}, timeout=(3, 8))
     response.raise_for_status()
     root = ET.fromstring(response.content)
     ns = {"atom": "http://www.w3.org/2005/Atom", "arxiv": "http://arxiv.org/schemas/atom"}
@@ -539,7 +545,7 @@ def search_europe_pmc(query: str, field: str, sort: str, limit: int) -> list[dic
     }
     if sort == "Newest first":
         params["sort_date"] = "DESC"
-    response = SESSION.get("https://www.ebi.ac.uk/europepmc/webservices/rest/search", params=params, timeout=(5, 14))
+    response = SESSION.get("https://www.ebi.ac.uk/europepmc/webservices/rest/search", params=params, timeout=(3, 7))
     response.raise_for_status()
     items = (response.json().get("resultList") or {}).get("result") or []
     papers = []
@@ -590,7 +596,7 @@ def search_scopus(query: str, field: str, sort: str, limit: int) -> list[dict[st
     params = {"query": _scopus_query(query, field), "count": limit, "start": 0, "view": "STANDARD"}
     if sort == "Newest first":
         params["sort"] = "-coverDate"
-    response = SESSION.get("https://api.elsevier.com/content/search/scopus", params=params, headers=headers, timeout=(5, 14))
+    response = SESSION.get("https://api.elsevier.com/content/search/scopus", params=params, headers=headers, timeout=(3, 7))
     response.raise_for_status()
     entries = ((response.json().get("search-results") or {}).get("entry") or [])
     papers = []
@@ -687,7 +693,7 @@ def search_web_of_science(query: str, field: str, sort: str, limit: int) -> list
         params["sortField"] = "RS+D"
     response = SESSION.get(
         "https://api.clarivate.com/apis/wos-starter/v1/documents",
-        params=params, headers={"X-ApiKey": WOS_API_KEY, "Accept": "application/json"}, timeout=(5, 14),
+        params=params, headers={"X-ApiKey": WOS_API_KEY, "Accept": "application/json"}, timeout=(3, 7),
     )
     response.raise_for_status()
     payload = response.json()
@@ -802,10 +808,86 @@ def external_search_links(query: str) -> dict[str, str]:
     }
 
 
-def federated_search(query: str, field: str, sort: str, limit: int, sources: list[str]) -> tuple[list[dict[str, Any]], dict[str, int], list[str], int]:
-    selected = [source for source in API_SOURCE_IDS if source in set(sources)]
-    not_configured = []
-    runnable = []
+def default_search_sources() -> list[str]:
+    """Use all public API sources automatically; add licensed sources only when configured."""
+    sources = ["openalex", "semantic_scholar", "crossref", "arxiv", "europe_pmc"]
+    if SCOPUS_API_KEY:
+        sources.append("scopus")
+    if WOS_API_KEY:
+        sources.append("web_of_science")
+    return sources
+
+
+def _balanced_result_order(per_source: dict[str, list[dict[str, Any]]],
+                           merged: list[dict[str, Any]],
+                           source_order: list[str],
+                           limit: int) -> list[dict[str, Any]]:
+    """Interleave source-ranked lists so one large provider cannot crowd out all others."""
+    merged_by_key = {_paper_dedupe_key(paper): paper for paper in merged}
+    weights = {
+        "openalex": 4,
+        "semantic_scholar": 3,
+        "arxiv": 2,
+        "scopus": 2,
+        "web_of_science": 2,
+        "crossref": 1,
+        "europe_pmc": 1,
+    }
+    schedule: list[str] = []
+    for source in source_order:
+        schedule.extend([source] * weights.get(source, 1))
+    if not schedule:
+        return merged[:limit]
+
+    buckets: dict[str, list[str]] = {}
+    for source in source_order:
+        keys: list[str] = []
+        seen: set[str] = set()
+        for paper in per_source.get(source, []):
+            key = _paper_dedupe_key(paper)
+            if key in merged_by_key and key not in seen:
+                seen.add(key)
+                keys.append(key)
+        buckets[source] = keys
+
+    positions = {source: 0 for source in source_order}
+    selected: list[dict[str, Any]] = []
+    selected_keys: set[str] = set()
+    while len(selected) < limit:
+        progressed = False
+        for source in schedule:
+            bucket = buckets.get(source, [])
+            pos = positions.get(source, 0)
+            while pos < len(bucket) and bucket[pos] in selected_keys:
+                pos += 1
+            positions[source] = pos
+            if pos < len(bucket):
+                key = bucket[pos]
+                positions[source] = pos + 1
+                if key not in selected_keys:
+                    selected_keys.add(key)
+                    selected.append(merged_by_key[key])
+                    progressed = True
+                    if len(selected) >= limit:
+                        break
+        if not progressed:
+            break
+    if len(selected) < limit:
+        for paper in merged:
+            key = _paper_dedupe_key(paper)
+            if key not in selected_keys:
+                selected_keys.add(key)
+                selected.append(paper)
+                if len(selected) >= limit:
+                    break
+    return selected[:limit]
+
+
+def federated_search(query: str, field: str, sort: str, limit: int, sources: list[str] | None = None) -> tuple[list[dict[str, Any]], dict[str, int], list[str], int]:
+    requested = sources if sources is not None else default_search_sources()
+    selected = [source for source in API_SOURCE_IDS if source in set(requested)]
+    not_configured: list[str] = []
+    runnable: list[str] = []
     for source in selected:
         if source == "scopus" and not SCOPUS_API_KEY:
             not_configured.append("Scopus")
@@ -816,31 +898,46 @@ def federated_search(query: str, field: str, sort: str, limit: int, sources: lis
     if not runnable:
         return [], {}, not_configured, 0
 
+    # Keep the requested limit as the final total, not a per-provider multiplier.
+    # A modest per-provider fetch gives the merge enough candidates without flooding the UI.
+    per_source_limit = min(max(limit, 6), 12)
+    cache_key = (query.casefold(), field, sort, limit, tuple(runnable))
+    now = time.monotonic()
+    with SEARCH_CACHE_LOCK:
+        cached = SEARCH_CACHE.get(cache_key)
+        if cached and (now - cached[0]) <= SEARCH_CACHE_TTL_SECONDS:
+            SEARCH_CACHE.move_to_end(cache_key)
+            return deepcopy(cached[1])
+        if cached:
+            SEARCH_CACHE.pop(cache_key, None)
+
     per_source: dict[str, list[dict[str, Any]]] = {}
     errors: list[str] = []
-    # Independent scholarly services are queried concurrently to keep the
-    # serverless request inside the deployment's execution budget.
-    with ThreadPoolExecutor(max_workers=min(7, len(runnable))) as executor:
-        futures = {
-            executor.submit(PROVIDER_SEARCHERS[source], query, field, sort, limit): source
-            for source in runnable
-        }
-        try:
-            for future in as_completed(futures, timeout=24):
-                source = futures[future]
-                try:
-                    rows = future.result()
-                    per_source[source] = rows[:limit]
-                except Exception as exc:
-                    log.warning("Scholarly source %s failed: %s", source, type(exc).__name__)
-                    errors.append(SOURCE_LABELS[source])
-        except TimeoutError:
-            for future, source in futures.items():
-                if not future.done():
-                    future.cancel()
-                    errors.append(SOURCE_LABELS[source])
-    ordered = []
-    counts = {}
+    executor = ThreadPoolExecutor(max_workers=min(7, len(runnable)))
+    futures = {
+        executor.submit(PROVIDER_SEARCHERS[source], query, field, sort, per_source_limit): source
+        for source in runnable
+    }
+    try:
+        done, pending = wait(futures, timeout=10.5)
+        for future in done:
+            source = futures[future]
+            try:
+                rows = future.result()
+                per_source[source] = rows[:per_source_limit]
+            except Exception as exc:
+                log.warning("Scholarly source %s failed: %s", source, type(exc).__name__)
+                errors.append(SOURCE_LABELS[source])
+        for future in pending:
+            source = futures[future]
+            future.cancel()
+            errors.append(SOURCE_LABELS[source])
+    finally:
+        # Do not let a slow or unavailable upstream hold the user-facing response open.
+        executor.shutdown(wait=False, cancel_futures=True)
+
+    ordered: list[dict[str, Any]] = []
+    counts: dict[str, int] = {}
     for source in runnable:
         rows = per_source.get(source, [])
         counts[SOURCE_LABELS[source]] = len(rows)
@@ -848,7 +945,17 @@ def federated_search(query: str, field: str, sort: str, limit: int, sources: lis
     unique = merge_papers(ordered)
     if sort == "Newest first":
         unique.sort(key=lambda p: str(p.get("published") or "0000"), reverse=True)
-    return unique, counts, not_configured + errors, len(ordered) - len(unique)
+        final_rows = unique[:limit]
+    else:
+        final_rows = _balanced_result_order(per_source, unique, runnable, limit)
+
+    result = (final_rows, counts, not_configured + errors, len(ordered) - len(unique))
+    with SEARCH_CACHE_LOCK:
+        SEARCH_CACHE[cache_key] = (time.monotonic(), deepcopy(result))
+        SEARCH_CACHE.move_to_end(cache_key)
+        while len(SEARCH_CACHE) > SEARCH_CACHE_MAX_ENTRIES:
+            SEARCH_CACHE.popitem(last=False)
+    return result
 
 
 def paper_year(paper: dict[str, Any]) -> int | None:
@@ -959,9 +1066,7 @@ def search(body: SearchRequest):
     if not query:
         raise HTTPException(status_code=422, detail="Enter a topic to start your research.")
 
-    selected = [source for source in API_SOURCE_IDS if source in set(body.sources)]
-    if not selected:
-        raise HTTPException(status_code=422, detail="Select at least one research collection.")
+    selected = body.sources if body.sources is not None else default_search_sources()
 
     try:
         papers, source_counts, not_ready, duplicates_removed = federated_search(
@@ -973,23 +1078,18 @@ def search(body: SearchRequest):
 
     elapsed_ms = int((time.perf_counter() - started) * 1000)
     save_search(query, body.field, len(papers), elapsed_ms)
-    external = external_search_links(query)
-    names_with_results = [name for name, count in source_counts.items() if count > 0]
     return {
         "ok": True,
         "query": query,
         "field": body.field,
         "sort": body.sort,
-        "status": f"{len(papers)} distinct papers found across {len(names_with_results)} research collections.",
+        "status": f"Found {len(papers)} research paper(s).",
         "elapsed_ms": elapsed_ms,
         "papers": papers,
         "analytics": analytics_for(papers),
-        "source_counts": source_counts,
-        "sources_with_results": names_with_results,
-        "sources_not_ready": not_ready,
+        # Provider provenance remains in each record for citation/export integrity,
+        # but is deliberately not exposed as source-status UI labels.
         "duplicates_merged": duplicates_removed,
-        "external_searches": external,
-        "google_scholar_is_external": True,
     }
 
 
