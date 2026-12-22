@@ -1,17 +1,29 @@
-AI Research Scientist — Editorial Light Release
+AI RESEARCH SCIENTIST — PROFESSIONAL EDITORIAL REDESIGN
 
-Replace only this file in your GitHub repository:
+This is a frontend-only update. It preserves the existing FastAPI backend and all current /api/* calls.
 
-  ai-research-scientist-multisource/index.html
+UPLOAD
+1. Open the GitHub repository: pujarganesh16-sketch/ai-research-scientist-web
+2. Open the folder: ai-research-scientist-multisource
+3. Replace only index.html with this release's index.html.
+4. Do not replace app.py, requirements.txt, vercel.json, or environment variables.
+5. Commit the change to main. Vercel should deploy automatically.
 
-Repository:
-  https://github.com/pujarganesh16-sketch/ai-research-scientist-web
+PRESERVED WORKFLOWS
+- POST /api/search with the existing query/filter payload
+- GET /api/bookmarks and /api/history
+- POST /api/compare
+- POST /api/bookmarks/add
+- POST /api/ai-synthesis
+- POST /api/export/{csv,bibtex,ris,json}
 
-Steps:
-1. Open the repository and enter the ai-research-scientist-multisource folder.
-2. Choose Add file -> Upload files.
-3. Upload this release's index.html, replacing the existing file.
-4. Commit the change to main.
-5. Wait for the Vercel Production deployment to show Ready.
+DESIGN UPGRADES
+- Refined scientific book/network wordmark and compact navigation
+- Search-first editorial layout with clear hierarchy and restrained indigo palette
+- Paper cards with publication metadata, abstracts, DOI, PDF/publication links, and selection
+- Research analytics tab, KPI cards and responsive topic charts
+- Personal library and clickable recent searches
+- Dedicated research assistant panel for selected-paper synthesis
+- Loading skeletons, reduced-motion support, keyboard focus states, mobile layouts
 
-Do not replace app.py, requirements.txt, or vercel.json. No environment-variable changes are required.
+No API provider names or backend diagnostics are displayed to visitors. Provider provenance is not removed from backend records or export payloads.
