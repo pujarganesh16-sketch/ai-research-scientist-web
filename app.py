@@ -142,16 +142,57 @@ def normalize_query(value: str) -> str:
 
 
 def safe_external_url(value: str) -> str:
-    """Only permit known scholarly hosts, matching the original app policy."""
-    parsed = urlparse(value or "")
-    allowed = {
-        "openalex.org", "doi.org", "www.doi.org", "arxiv.org",
-        "export.arxiv.org", "pubmed.ncbi.nlm.nih.gov",
-    }
-    host = (parsed.hostname or "").lower()
-    if parsed.scheme == "https" and (host in allowed or host.endswith(".openalex.org")):
-        return value
-    return "https://openalex.org/"
+    """Accept safe HTTPS publication links from OpenAlex metadata.
+
+    OpenAlex's primary locations often point to publisher or repository domains
+    (for example journal sites), not only to OpenAlex/DOI. The old narrow host
+    allow-list silently replaced those legitimate links with the OpenAlex home
+    page, which made users think the paper link was broken.
+    """
+    text = str(value or "").strip()
+    if not text or len(text) > 2_048 or any(ord(ch) < 32 for ch in text):
+        return ""
+    parsed = urlparse(text)
+    if (
+        parsed.scheme.lower() != "https"
+        or not parsed.hostname
+        or parsed.username is not None
+        or parsed.password is not None
+    ):
+        return ""
+    return text
+
+
+def normalize_doi_url(value: Any) -> tuple[str, str]:
+    """Return a clean DOI and HTTPS resolver URL, if supplied."""
+    raw = str(value or "").strip()
+    if not raw:
+        return "", ""
+    doi = re.sub(r"^https?://(?:dx\.)?doi\.org/", "", raw, flags=re.IGNORECASE)
+    doi = re.sub(r"^doi:\s*", "", doi, flags=re.IGNORECASE).strip()
+    doi_url = safe_external_url("https://doi.org/" + doi) if doi else ""
+    return doi, doi_url
+
+
+def _location_dicts(item: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return OpenAlex locations in useful preference order."""
+    result: list[dict[str, Any]] = []
+    for key in ("best_oa_location", "primary_location"):
+        value = item.get(key)
+        if isinstance(value, dict):
+            result.append(value)
+    extra = item.get("locations")
+    if isinstance(extra, list):
+        result.extend(location for location in extra if isinstance(location, dict))
+    return result
+
+
+def _first_location_url(locations: list[dict[str, Any]], key: str) -> str:
+    for location in locations:
+        value = safe_external_url(location.get(key) or "")
+        if value:
+            return value
+    return ""
 
 
 def reconstruct_abstract(inverted_index: Any) -> str:
@@ -182,11 +223,28 @@ def parse_openalex(payload: dict[str, Any]) -> list[dict[str, Any]]:
                 authors.append(str(author))
         published = str(item.get("publication_date") or "")[:10]
         updated = str(item.get("updated_date") or "")[:10]
-        primary = item.get("primary_location") or {}
-        landing = primary.get("landing_page_url") if isinstance(primary, dict) else None
-        doi_raw = item.get("doi") or ""
-        doi = str(doi_raw).replace("https://doi.org/", "") if doi_raw else ""
-        candidate_url = landing or (f"https://doi.org/{doi}" if doi else item.get("id") or "https://openalex.org/")
+        locations = _location_dicts(item)
+        landing_url = _first_location_url(locations, "landing_page_url")
+        pdf_url = _first_location_url(locations, "pdf_url")
+        open_access = item.get("open_access") if isinstance(item.get("open_access"), dict) else {}
+        # OpenAlex's oa_url can be either a landing page or a direct PDF.
+        # Use its path suffix only to distinguish an explicitly PDF-shaped URL.
+        oa_url = safe_external_url(open_access.get("oa_url") or "")
+        if oa_url and not pdf_url and urlparse(oa_url).path.lower().endswith(".pdf"):
+            pdf_url = oa_url
+        if oa_url and not landing_url and not urlparse(oa_url).path.lower().endswith(".pdf"):
+            landing_url = oa_url
+        doi, doi_url = normalize_doi_url(item.get("doi"))
+        raw_openalex_url = item.get("id") or (item.get("ids") or {}).get("openalex")
+        openalex_url = safe_external_url(raw_openalex_url or "")
+        if openalex_url and (urlparse(openalex_url).hostname or "").lower() not in {"openalex.org", "www.openalex.org"}:
+            openalex_url = ""
+        publication_url = landing_url or doi_url or openalex_url
+        primary_source = next(
+            (location.get("source") for location in locations if isinstance(location.get("source"), dict)),
+            {},
+        )
+        source_name = str(primary_source.get("display_name") or "").strip()
         categories: list[str] = []
         for topic in (item.get("topics") or [])[:8]:
             name = topic.get("display_name") if isinstance(topic, dict) else None
@@ -201,11 +259,23 @@ def parse_openalex(payload: dict[str, Any]) -> list[dict[str, Any]]:
             "title": title,
             "authors": authors,
             "abstract": reconstruct_abstract(item.get("abstract_inverted_index")),
-            "url": safe_external_url(str(candidate_url)),
+            # `url` is the best available publication landing page, DOI page,
+            # or OpenAlex work record. Never substitute the generic OpenAlex
+            # homepage when a record lacks a resolvable source URL.
+            "url": publication_url,
+            "landing_url": landing_url,
+            "pdf_url": pdf_url,
+            "openalex_url": openalex_url,
+            "full_text_available": bool(pdf_url),
+            "is_open_access": bool(open_access.get("is_oa")),
+            "open_access_status": str(open_access.get("oa_status") or ""),
+            "source_name": source_name,
+            "work_type": str(item.get("type") or ""),
             "published": published,
             "updated": updated,
             "categories": categories,
             "doi": doi,
+            "doi_url": doi_url,
             "source": "OpenAlex",
         })
     return papers
