@@ -1,12 +1,17 @@
-AI Research Scientist — Simple Popularity Filters
+AI Research Scientist — Editorial Light Release
 
-Replace app.py and index.html inside the existing GitHub folder:
-ai-research-scientist-multisource
+Replace only this file in your GitHub repository:
 
-Do not change requirements.txt, vercel.json, Vercel Root Directory, or environment variables. Commit the two replacements to main and allow Vercel to deploy.
+  ai-research-scientist-multisource/index.html
 
-The sort menu is intentionally simple: Most relevant, Newest first, Most downloaded, Most viewed. Numeric minimum-citation and minimum-download fields have been removed. Year, publication type, and access filters remain under Advanced filters.
+Repository:
+  https://github.com/pujarganesh16-sketch/ai-research-scientist-web
 
-Download and view counts are displayed and sorted only when the upstream source reports actual values. This release currently has Zenodo record-level views and downloads. Missing values are never estimated. When sorting by a metric, papers with reported counts appear first and records without counts remain after them.
+Steps:
+1. Open the repository and enter the ai-research-scientist-multisource folder.
+2. Choose Add file -> Upload files.
+3. Upload this release's index.html, replacing the existing file.
+4. Commit the change to main.
+5. Wait for the Vercel Production deployment to show Ready.
 
-After deployment, test a 50-paper search and try both popularity sort options.
+Do not replace app.py, requirements.txt, or vercel.json. No environment-variable changes are required.
